@@ -32,8 +32,8 @@ load_dotenv()
 
 DEBUGGING = False
 
-DEFAULT_MODEL = "google/gemini-3-flash-preview"
-FALLBACK_MODEL = "anthropic/claude-sonnet-4.6"
+DEFAULT_MODEL = "~anthropic/claude-haiku-latest"
+FALLBACK_MODEL = DEFAULT_MODEL
 
 logging.basicConfig(
     filename="logging.log",
