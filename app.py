@@ -32,9 +32,6 @@ load_dotenv()
 
 DEBUGGING = False
 
-DEFAULT_MODEL = "inception/mercury-3"
-FALLBACK_MODEL = DEFAULT_MODEL
-
 logging.basicConfig(
     filename="logging.log",
     encoding="UTF-8",
@@ -56,19 +53,30 @@ st.logo(
     size="large",
 )
 
-if "DEFAULT_MODEL_NAME" not in st.session_state:
-    st.session_state["DEFAULT_MODEL_NAME"] = DEFAULT_MODEL
-
 
 def get_env_variable(var_name):
     try:
-        if var_name in environ:
-            return environ[var_name]
+        if var_name in environ and environ[var_name].strip():
+            return environ[var_name].strip()
         if var_name in st.secrets:
-            return st.secrets[var_name]
+            value = st.secrets[var_name]
+            if isinstance(value, str):
+                if value.strip():
+                    return value.strip()
+            elif value is not None:
+                return value
     except Exception as e:
         logger.error("Error reading config variable %s: %s", var_name, str(e))
     return None
+
+
+DEFAULT_MODEL = (
+    get_env_variable("DEFAULT_MODEL") or "deepseek/deepseek-v4.1-flash-1017"
+)
+FALLBACK_MODEL = get_env_variable("FALLBACK_MODEL") or DEFAULT_MODEL
+
+if "DEFAULT_MODEL_NAME" not in st.session_state:
+    st.session_state["DEFAULT_MODEL_NAME"] = DEFAULT_MODEL
 
 
 def _get_session_id():
@@ -145,6 +153,8 @@ english_strings = {
     "feedback": "Thanks for your feedback!",
     "submit_feedback": "Submit feedback",
     "feedback_placeholder": "Tell us more...",
+    "retry_help": "Regenerate response",
+    "feedback_help": "Report an issue",
 }
 french_strings = {
     "new_chat": "Nouveau chat ",
@@ -158,6 +168,8 @@ french_strings = {
     "feedback": "Merci pour votre retour!",
     "submit_feedback": "Soumettre le retour",
     "feedback_placeholder": "Dites-nous en plus...",
+    "retry_help": "Régénérer la réponse",
+    "feedback_help": "Signaler un problème",
 }
 
 if "language" not in st.session_state:
@@ -246,74 +258,85 @@ with st.sidebar:
     ):
         contact()
     
-    with st.expander("🔗 Autres chatbots acadiens", expanded=False):
+    with st.expander("Autres chatbots acadiens", icon=":material/link:", expanded=False):
         st.html("""
         <style>
+            .chatbot-links {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                padding: 2px 0;
+            }
             .chatbot-link {
-                display: block;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 10px 12px;
+                background-color: #ffffff;
+                border: 1px solid rgba(49, 51, 63, 0.2);
+                border-radius: 0.5rem;
                 text-decoration: none;
-                color: inherit;
-                transition: all 0.3s ease;
+                color: #31333f;
+                transition: border-color 0.15s ease, background-color 0.15s ease;
+                box-sizing: border-box;
                 cursor: pointer;
             }
             .chatbot-link:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                border-color: rgba(49, 51, 63, 0.4);
+                background-color: #f8f9fb;
                 text-decoration: none;
-                color: inherit;
+                color: #31333f;
             }
-            .chatbot-card {
-                margin-bottom: 12px;
-                padding: 12px;
-                border-radius: 8px;
-                transition: all 0.3s ease;
-                position: relative;
+            .chatbot-link:focus-visible {
+                outline: 2px solid rgba(49, 51, 63, 0.35);
+                outline-offset: 2px;
             }
-            .chatbot-card::after {
-                content: "→";
-                position: absolute;
-                right: 12px;
-                top: 50%;
-                transform: translateY(-50%);
-                font-size: 1.2em;
-                opacity: 0.6;
-                transition: all 0.3s ease;
-            }
-            .chatbot-link:hover .chatbot-card::after {
-                transform: translateY(-50%) translateX(4px);
-                opacity: 1;
-            }
-            .patrimoine-card {
-                border-left: 3px solid #ff6b6b;
-                background: linear-gradient(135deg, rgba(255, 107, 107, 0.05) 0%, rgba(255, 107, 107, 0.02) 100%);
-            }
-            .capital-card {
-                border-left: 3px solid #4ecdc4;
-                background: linear-gradient(135deg, rgba(78, 205, 196, 0.05) 0%, rgba(78, 205, 196, 0.02) 100%);
+            .chatbot-content {
+                min-width: 0;
+                flex: 1;
             }
             .chatbot-title {
-                font-weight: bold;
-                margin-bottom: 4px;
-                color: #333;
+                font-weight: 600;
+                font-size: 0.875rem;
+                line-height: 1.3;
+                margin-bottom: 2px;
+                color: #31333f;
             }
             .chatbot-description {
-                color: #666;
-                font-size: 0.9em;
-                line-height: 1.3;
+                color: rgba(49, 51, 63, 0.68);
+                font-size: 0.8rem;
+                line-height: 1.35;
+            }
+            .chatbot-arrow {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                font-size: 1rem;
+                line-height: 1;
+                color: rgba(49, 51, 63, 0.45);
+                transition: transform 0.15s ease, color 0.15s ease;
+            }
+            .chatbot-link:hover .chatbot-arrow {
+                color: #31333f;
+                transform: translateX(2px);
             }
         </style>
-        <div style="padding: 10px 0;">
-            <a href="https://images.chatacadien.ca/" target="_blank" class="chatbot-link">
-                <div class="chatbot-card patrimoine-card">
-                    <div class="chatbot-title">📷 ChatPatrimoine</div>
+        <div class="chatbot-links">
+            <a href="https://images.chatacadien.ca/" target="_blank" rel="noopener noreferrer" class="chatbot-link">
+                <div class="chatbot-content">
+                    <div class="chatbot-title">ChatPatrimoine</div>
                     <div class="chatbot-description">Agent pour explorer des images historiques acadiennes</div>
                 </div>
+                <span class="chatbot-arrow" aria-hidden="true">&#8594;</span>
             </a>
-            <a href="https://capital.chatacadien.ca/" target="_blank" class="chatbot-link">
-                <div class="chatbot-card capital-card">
-                    <div class="chatbot-title">📊 ChatCapitalHumain</div>
+            <a href="https://capital.chatacadien.ca/" target="_blank" rel="noopener noreferrer" class="chatbot-link">
+                <div class="chatbot-content">
+                    <div class="chatbot-title">ChatCapitalHumain</div>
                     <div class="chatbot-description">Agent pour analyser les données d'enquêtes étudiantes</div>
                 </div>
+                <span class="chatbot-arrow" aria-hidden="true">&#8594;</span>
             </a>
         </div>
         """)
@@ -736,15 +759,20 @@ def n_feedback():
 
 
 def feedback():
-    cols_dimensions = [7, 7, 100]
-    col0, col1, col2 = st.columns(cols_dimensions, gap="medium")
-    col0.button(
-        ":material/autorenew:",
-        on_click=rerun_last_question,
-        key="rerun_last_question",
-    )
-    with col1.popover(":material/thumb_down:"):
-        n_feedback()
+    with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+        st.button(
+            "",
+            icon=":material/autorenew:",
+            on_click=rerun_last_question,
+            key="rerun_last_question",
+            help=shown_strings["retry_help"],
+        )
+        with st.popover(
+            "",
+            icon=":material/thumb_down:",
+            help=shown_strings["feedback_help"],
+        ):
+            n_feedback()
 
     save_chat_logs()
 
