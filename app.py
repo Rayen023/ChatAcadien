@@ -1,38 +1,38 @@
 import asyncio
 import logging
 import re
-import time
+import uuid
 from datetime import datetime
 from os import environ
 
 import streamlit as st
-from langchain.agents import AgentExecutor, create_tool_calling_agent
-from langchain.memory import ConversationBufferMemory
-from langchain.retrievers import ContextualCompressionRetriever, ParentDocumentRetriever
-from langchain.retrievers.document_compressors import DocumentCompressorPipeline
-from langchain.storage import LocalFileStore
-from langchain.storage._lc_store import create_kv_docstore
-from langchain.tools.retriever import create_retriever_tool
+from dotenv import load_dotenv
+from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
+from langchain_classic.retrievers import (
+    ContextualCompressionRetriever,
+    ParentDocumentRetriever,
+)
+from langchain_classic.retrievers.document_compressors import DocumentCompressorPipeline
+from langchain_classic.storage import LocalFileStore
+from langchain_classic.storage._lc_store import create_kv_docstore
 from langchain_community.callbacks.streamlit import StreamlitCallbackHandler
-from langchain_community.chat_message_histories import ChatMessageHistory
 from langchain_community.tools import BraveSearch
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.tools.retriever import create_retriever_tool
 from langchain_openai import ChatOpenAI
 from langchain_pinecone import PineconeVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_voyageai import VoyageAIEmbeddings, VoyageAIRerank
 from pymongo.mongo_client import MongoClient
 from pymongo.server_api import ServerApi
-from streamlit.runtime import get_instance
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 
-from dotenv import load_dotenv
-load_dotenv() 
-
+load_dotenv()
 
 DEBUGGING = False
 
-DEFAULT_MODEL = "~anthropic/claude-haiku-latest"
+DEFAULT_MODEL = "inception/mercury-3"
 FALLBACK_MODEL = DEFAULT_MODEL
 
 logging.basicConfig(
@@ -44,18 +44,16 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-
-st.logo(
-    "Images/logo2.png",  
-    icon_image="Images/avatarchat.png", 
-    size="large",
-)
-
-
-# App title
+# App title (must be called before other Streamlit UI calls)
 st.set_page_config(
     page_title="ChatAcadien",
     page_icon="Images/avatarchat.png",
+)
+
+st.logo(
+    "Images/logo2.png",
+    icon_image="Images/avatarchat.png",
+    size="large",
 )
 
 if "DEFAULT_MODEL_NAME" not in st.session_state:
@@ -69,20 +67,19 @@ def get_env_variable(var_name):
         if var_name in st.secrets:
             return st.secrets[var_name]
     except Exception as e:
-        logger.error("An error occurred while logging the conversation: %s", str(e))
+        logger.error("Error reading config variable %s: %s", var_name, str(e))
+    return None
 
 
-def _get_session():
-    runtime = get_instance()
-    session_id = get_script_run_ctx().session_id
-    session_info = runtime._session_mgr.get_session_info(session_id)
-    if session_info is None:
-        raise RuntimeError("Couldn't get your Streamlit Session object.")
-    return session_info.session
+def _get_session_id():
+    ctx = get_script_run_ctx()
+    if ctx is not None and getattr(ctx, "session_id", None):
+        return str(ctx.session_id)
+    return str(uuid.uuid4())
 
 
 if "chat_id" not in st.session_state:
-    st.session_state["chat_id"] = str(_get_session().id)
+    st.session_state["chat_id"] = _get_session_id()
 
 
 subject_to_email_french = {
@@ -217,7 +214,7 @@ with st.sidebar:
 
     st.selectbox(
         " ",
-        range(2024, 1900, -1),
+        range(datetime.now().year, 1900, -1),
         index=None,
         key="years_limit",
         label_visibility="collapsed",
@@ -226,9 +223,7 @@ with st.sidebar:
 
     show_chatacadien_docs()
 
-
     @st.dialog(shown_strings["contact"], width="large")
-    @st.fragment
     def contact():
         option = st.selectbox(
             shown_strings["subject"],
@@ -246,7 +241,7 @@ with st.sidebar:
 
     if st.button(
         shown_strings["contact"],
-        use_container_width=True,
+        width="stretch",
         icon=":material/forward_to_inbox:",
     ):
         contact()
@@ -335,20 +330,26 @@ with st.sidebar:
 
 prompt = st.chat_input("Message ChatAcadien...")
 
+@st.cache_resource
+def get_mongo_client():
+    mongo_uri = get_env_variable("MONGO_URI")
+    if not mongo_uri:
+        return None
+    return MongoClient(mongo_uri, server_api=ServerApi("1"))
+
+
 if DEBUGGING:
 
-    @st.fragment
     def save_chat_logs():
         pass
 
 else:
 
-    @st.fragment
     def save_chat_logs():
         try:
-            client = MongoClient(
-                get_env_variable("MONGO_URI"), server_api=ServerApi("1")
-            )
+            client = get_mongo_client()
+            if client is None:
+                return
             db = client["chatdb"]
             collection = db["conversation_logs"]
 
@@ -370,10 +371,7 @@ else:
             logger.error("An error occurred while logging the conversation: %s", str(e))
 
 
-voyageai_embeddings = VoyageAIEmbeddings(model="voyage-3")
-
 def gen_create_custom_retriever_tool(index_name, top_n, description, embeddings_model):
-
     vectorstore = PineconeVectorStore(index_name=index_name, embedding=embeddings_model)
 
     child_splitter = RecursiveCharacterTextSplitter(
@@ -389,9 +387,6 @@ def gen_create_custom_retriever_tool(index_name, top_n, description, embeddings_
         chunk_overlap=20,
         length_function=len,
     )
-    parent_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=7000, separators=["\n---\n"], chunk_overlap=2000, length_function=len
-    )
 
     fs = LocalFileStore("./store_location_c")
     store = create_kv_docstore(fs)
@@ -402,22 +397,16 @@ def gen_create_custom_retriever_tool(index_name, top_n, description, embeddings_
     )
 
     compressor = VoyageAIRerank(model="rerank-2", top_k=top_n)
-    pipeline_compressor = DocumentCompressorPipeline(
-        transformers=[
-            compressor,
-        ]
-    )
+    pipeline_compressor = DocumentCompressorPipeline(transformers=[compressor])
     compression_retriever = ContextualCompressionRetriever(
         base_compressor=pipeline_compressor, base_retriever=retriever
     )
 
-    retriever_tool = create_retriever_tool(
+    return create_retriever_tool(
         compression_retriever,
         index_name,
         description,
     )
-
-    return retriever_tool
 
 
 def create_custom_retriever_tool(index_name, k, top_n, description, embeddings_model):
@@ -429,48 +418,42 @@ def create_custom_retriever_tool(index_name, k, top_n, description, embeddings_m
     )
 
     compressor = VoyageAIRerank(model="rerank-2", top_k=top_n)
-
-    pipeline_compressor = DocumentCompressorPipeline(
-        transformers=[
-            compressor,
-        ]
-    )
-
+    pipeline_compressor = DocumentCompressorPipeline(transformers=[compressor])
     compression_retriever = ContextualCompressionRetriever(
         base_compressor=pipeline_compressor, base_retriever=retriever
     )
 
-    retriever_tool = create_retriever_tool(
+    return create_retriever_tool(
         compression_retriever,
         index_name,
         description,
     )
 
-    return retriever_tool
 
+@st.cache_resource
+def get_static_retriever_tools():
+    voyageai_embeddings = VoyageAIEmbeddings(model="voyage-3")
 
-ceaac_retriever_tool = create_custom_retriever_tool(
-    index_name="ceaac-general-info-index",
-    k=3,
-    top_n=2,
-    description="Pour les questions relatives à la ceaac (tarifs, services, Horaires, politiques de consultation des archives), vous devez utiliser cet outil.",
-    embeddings_model=voyageai_embeddings,
-)
+    ceaac_retriever_tool = create_custom_retriever_tool(
+        index_name="ceaac-general-info-index",
+        k=3,
+        top_n=2,
+        description="Pour les questions relatives à la ceaac (tarifs, services, Horaires, politiques de consultation des archives), vous devez utiliser cet outil.",
+        embeddings_model=voyageai_embeddings,
+    )
 
+    ceaac_faq_tool = create_custom_retriever_tool(
+        index_name="ceaac-questions-frequemment-posees-index",
+        k=12,
+        top_n=3,
+        description="Cet outil contient des questions fréquemment posées avec les réponses suggérées par le centre CEAAC. Utilisez cet outil en parallèle avec les autres outils.",
+        embeddings_model=voyageai_embeddings,
+    )
 
-ceaac_faq_tool = create_custom_retriever_tool(
-    index_name="ceaac-questions-frequemment-posees-index",
-    k=12,
-    top_n=3,
-    description="Cet outil contient des questions fréquemment posées avec les réponses suggérées par le centre CEAAC. Utilisez cet outil en parallèle avec les autres outils.",
-    embeddings_model=voyageai_embeddings,
-)
-
-
-genealogie_retriever_tool = gen_create_custom_retriever_tool(
-    index_name="genealogie-acadienne-index-c",
-    top_n=5, 
-    description="""Outil pour les questions de généalogie et familles acadiennes. 
+    genealogie_retriever_tool = gen_create_custom_retriever_tool(
+        index_name="genealogie-acadienne-index-c",
+        top_n=5,
+        description="""Outil pour les questions de généalogie et familles acadiennes. 
 
 RÈGLES STRICTES D'UTILISATION:
 1. ANALYSEZ TOUS les documents récupérés avant de répondre
@@ -484,48 +467,31 @@ RÈGLES STRICTES D'UTILISATION:
 5. Ne répondez JAMAIS sans justification claire et cohérente des sources
 6. En cas de doute, préférez admettre l'incertitude plutôt que d'affirmer avec confiance
 7. Demandez à l'utilisateur, si nécessaire, la possibilité d'obtenir plus d'informations pour préciser sa recherche (dates, lieux, prénoms des parents, etc.)""",
-    embeddings_model=voyageai_embeddings,
-)
+        embeddings_model=voyageai_embeddings,
+    )
 
-search_kwargs = {
-    "count": 3,
-    "summary": True,
-    # "country": "CA",
-}
-search = BraveSearch.from_api_key(
-    api_key=get_env_variable("BRAVE_API_KEY"),
-    search_kwargs=search_kwargs,
-)
+    return [ceaac_faq_tool, ceaac_retriever_tool, genealogie_retriever_tool]
 
-if st.session_state["years_limit"]:
-    start_year = st.session_state["years_limit"]
-    start_date = f"{start_year}-01-01"
-    end_date = datetime.now().strftime("%Y-%m-%d") 
-    freshness_param = f"{start_date}to{end_date}"
+
+def get_brave_search_tool(years_limit=None):
     search_kwargs = {
         "count": 3,
         "summary": True,
-        # "country": "CA",
-        "freshness": freshness_param,
     }
+    if years_limit:
+        start_date = f"{years_limit}-01-01"
+        end_date = datetime.now().strftime("%Y-%m-%d")
+        search_kwargs["freshness"] = f"{start_date}to{end_date}"
 
     search = BraveSearch.from_api_key(
-        api_key=get_env_variable("BRAVE_API_KEY"),
+        api_key=get_env_variable("BRAVE_API_KEY") or "",
         search_kwargs=search_kwargs,
     )
+    search.description = "Un moteur de recherche web utile pour répondre à des questions sur des événements actuels ou des sujets spécifiques, comme le patrimoine acadien (histoire de l'Acadie, recettes, cuisine ou musique acadienne...). L'entrée doit être une requête de recherche."
+    return search
 
-search.description = "Un moteur de recherche web utile pour répondre à des questions sur des événements actuels ou des sujets spécifiques, comme le patrimoine acadien (histoire de l'Acadie, recettes, cuisine ou musique acadienne...). L'entrée doit être une requête de recherche."
 
-tools = [
-    search,
-    ceaac_faq_tool,
-    ceaac_retriever_tool,
-    genealogie_retriever_tool,
-]
-
-history = ChatMessageHistory()
-
-if "messages" not in st.session_state.keys():
+if "messages" not in st.session_state:
     st.session_state.messages = [
         {
             "role": "assistant",
@@ -547,37 +513,23 @@ prompt_template = ChatPromptTemplate.from_messages(
 )
 
 
-if "messages" not in st.session_state.keys():
-    st.session_state.messages = [
-        {
-            "role": "assistant",
-            "content": "Comment puis-je vous aider? | How can I help you?",
-        }
-    ]
-
-
-@st.fragment
 def escape_dollar_signs(input_text):
     return re.sub(r"(?<!\\)\$", r"\\$", input_text)
 
 
+chat_history = []
 for message in st.session_state.messages:
     if message["role"] == "assistant":
         modified_content = escape_dollar_signs(message["content"])
 
         with st.chat_message(message["role"], avatar="Images/avatarchat.png"):
             st.write(modified_content)
-            history.add_user_message("AI : " + message["content"])
+        chat_history.append(AIMessage(content=message["content"]))
 
     elif message["role"] == "user":
         with st.chat_message(message["role"], avatar="Images/avataruser.png"):
             st.write(message["content"])
-            history.add_user_message(message["content"])
-
-
-memory = ConversationBufferMemory(
-    return_messages=True, memory_key="chat_history", chat_memory=history
-)
+        chat_history.append(HumanMessage(content=message["content"]))
 
 
 if prompt:
@@ -586,8 +538,7 @@ if prompt:
         st.write(prompt)
 
 
-@st.fragment
-async def process_events(model_name=None):
+def build_agent_executor(model_name=None):
     current_model = model_name or st.session_state.get(
         "DEFAULT_MODEL_NAME", DEFAULT_MODEL
     )
@@ -596,42 +547,50 @@ async def process_events(model_name=None):
         openai_api_key=get_env_variable("OPENROUTER_API_KEY"),
         openai_api_base=get_env_variable("OPENROUTER_BASE_URL"),
         model_name=current_model,
-        temperature=0.1, 
+        temperature=0.1,
         max_tokens=8096,
         timeout=None,
         max_retries=2,
         streaming=True,
     )
 
+    tools = [
+        get_brave_search_tool(st.session_state.get("years_limit")),
+        *get_static_retriever_tools(),
+    ]
     agent = create_tool_calling_agent(model, tools, prompt_template)
-    agent_executor = AgentExecutor(
+    return AgentExecutor(
         agent=agent,
         tools=tools,
-        verbose=True,
-        memory=memory,
+        verbose=DEBUGGING,
         return_intermediate_steps=False,
     )
 
+
+async def process_events(model_name=None):
+    agent_executor = build_agent_executor(model_name=model_name)
+
     accumulated_text = ""
+    st.session_state["accumulated_text"] = ""
     async for event in agent_executor.astream_events(
-        {"input": st.session_state.messages[-1]["content"]}, version="v2"
+        {
+            "input": st.session_state.messages[-1]["content"],
+            "chat_history": chat_history,
+        },
+        version="v2",
     ):
         if event["event"] == "on_chat_model_stream":
             content = event["data"]["chunk"].content
             if content:
                 accumulated_text += escape_dollar_signs(content)
-                message_placeholder.empty()
-                message_placeholder.write(accumulated_text)
-                st.session_state["accumulated_text"] = escape_dollar_signs(
-                    accumulated_text
-                )
-        if event["event"] == "on_tool_end":
+                message_placeholder.markdown(accumulated_text)
+                st.session_state["accumulated_text"] = accumulated_text
+        elif event["event"] == "on_tool_end":
             st.session_state["accumulated_text"] = ""
             accumulated_text = ""
             message_placeholder.empty()
 
 
-@st.fragment
 async def generate_response():
     max_retries = 2
     retry_count = 0
@@ -644,39 +603,49 @@ async def generate_response():
     while retry_count < max_retries:
         try:
             current_model = models[retry_count]
-            print(f"Attempting with model: {current_model}")
+            logger.info("Attempting with model: %s", current_model)
             await process_events(model_name=current_model)
-            break 
+            break
         except Exception as e:
             retry_count += 1
-            print(
-                f"Error with {current_model}: {e}. Retrying {retry_count}/{max_retries}..."
+            logger.error(
+                "Error with %s: %s. Retrying %d/%d...",
+                current_model,
+                e,
+                retry_count,
+                max_retries,
             )
             if retry_count < max_retries:
                 await asyncio.sleep(1)
 
     if retry_count == max_retries:
-        print("Max retries reached. Could not complete the task with any model.")
+        logger.error("Max retries reached. Could not complete the task with any model.")
 
+
+feedback_container = None
 
 if DEBUGGING:
 
     if st.session_state.messages[-1]["role"] != "assistant":
+        agent_executor = build_agent_executor()
         st_callback = StreamlitCallbackHandler(
             st.chat_message("assistant", avatar="Images/avatarchat.png"),
             expand_new_thoughts=True,
             collapse_completed_thoughts=False,
             max_thought_containers=4,
         )
-        response = agent_executor.invoke( 
-            {"input": st.session_state.messages[-1]["content"]},
+        response = agent_executor.invoke(
+            {
+                "input": st.session_state.messages[-1]["content"],
+                "chat_history": chat_history,
+            },
             {
                 "callbacks": [st_callback],
             },
         )
         try:
             modified_content = escape_dollar_signs(response["output"][0]["text"])
-        except:
+        except Exception:
             modified_content = escape_dollar_signs(response["output"])
 
         st.write(modified_content)
@@ -694,38 +663,45 @@ else:
                 st.session_state["feedback_container"] = False
                 feedback_container = st.container()
                 feedback_container.empty()
+                st.session_state["accumulated_text"] = ""
                 asyncio.run(generate_response())
+                final_text = st.session_state.get("accumulated_text", "")
+                if not final_text:
+                    final_text = (
+                        "Une erreur temporaire s'est produite. Veuillez réessayer."
+                        if st.session_state["language"] == "Français"
+                        else "A temporary error occurred. Please try again."
+                    )
+                    message_placeholder.warning(final_text)
                 message = {
                     "role": "assistant",
-                    "content": st.session_state["accumulated_text"],
+                    "content": final_text,
                 }
                 st.session_state.messages.append(message)
 
 
 def rerun_last_question():
-    st.session_state["messages"].pop(-1)
+    if len(st.session_state["messages"]) > 1:
+        st.session_state["messages"].pop(-1)
 
 
-@st.fragment
 def log_feedback():
     st.toast(shown_strings["feedback"], icon=":material/thumbs_up_down:")
 
 
 if DEBUGGING:
 
-    @st.fragment
     def save_to_db(feedback_msg):
         pass
 
 else:
 
-    @st.fragment
     def save_to_db(feedback_msg):
         log_feedback()
         try:
-            client = MongoClient(
-                get_env_variable("MONGO_URI"), server_api=ServerApi("1")
-            )
+            client = get_mongo_client()
+            if client is None:
+                return
             db = client["chatdb"]
             collection = db["feedback_logs"]
 
@@ -740,7 +716,7 @@ else:
                 )
 
         except Exception as e:
-            logger.error("An error occurred while logging the conversation: %s", str(e))
+            logger.error("An error occurred while logging feedback: %s", str(e))
 
 
 @st.fragment
@@ -754,7 +730,7 @@ def n_feedback():
         )
 
         if st.form_submit_button(
-            shown_strings["submit_feedback"], use_container_width=True
+            shown_strings["submit_feedback"], width="stretch"
         ):
             save_to_db(feedback_msg)
 
@@ -774,23 +750,19 @@ def feedback():
 
 
 if (
-    len(st.session_state.messages) > 1
+    feedback_container is not None
+    and len(st.session_state.messages) > 1
     and st.session_state.messages[-1]["role"] == "assistant"
-    and not st.session_state["feedback_container"]
+    and not st.session_state.get("feedback_container", False)
 ):
     st.session_state["feedback_container"] = True
     with feedback_container:
         feedback()
 
 
-if ("disclaimer" not in st.session_state) and (len(st.session_state["messages"]) == 1):
-    st.session_state["disclaimer"] = True
-    with st.empty():
-        for seconds in range(15):
-            st.warning(
-                """‎ **Français :** Cette conversation sera enregistrée afin d'améliorer davantage les capacités de ChatAcadien. Vous pouvez cliquer sur 👎 pour fournir des commentaires sur la qualité des réponses. Note : ChatAcadien peut faire des erreurs. Vérifiez en ligne pour des informations importantes ou contactez-nous.\n\n"""
-                + """‎ **Anglais :** This conversation will be recorded in order to further improve ChatAcadien's capabilities. You can click 👎 to provide feedback on the quality of the responses. Note: ChatAcadien may make mistakes. Check online for important information or contact us.""",
-                icon="💡",
-            )
-            time.sleep(1)
-        st.write("")
+if len(st.session_state["messages"]) == 1:
+    st.info(
+        """‎ **Français :** Cette conversation sera enregistrée afin d'améliorer davantage les capacités de ChatAcadien. Vous pouvez cliquer sur 👎 pour fournir des commentaires sur la qualité des réponses. Note : ChatAcadien peut faire des erreurs. Vérifiez en ligne pour des informations importantes ou contactez-nous.\n\n"""
+        + """‎ **Anglais :** This conversation will be recorded in order to further improve ChatAcadien's capabilities. You can click 👎 to provide feedback on the quality of the responses. Note: ChatAcadien may make mistakes. Check online for important information or contact us.""",
+        icon="💡",
+    )

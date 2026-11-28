@@ -14,8 +14,8 @@ ENV PATH="/root/.local/bin/:$PATH"
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock* ./
-RUN uv venv --python 3.12.11 && uv sync
+COPY pyproject.toml uv.lock ./
+RUN uv venv --python 3.12.11 && uv sync --frozen --no-dev
 
 RUN echo '#!/bin/bash\nuv run streamlit run app.py --server.headless=true --server.port 8086 --server.address 0.0.0.0 --server.fileWatcherType none' > /app/start.sh && chmod +x /app/start.sh
 
