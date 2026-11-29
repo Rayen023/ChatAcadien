@@ -39,6 +39,8 @@ The system implements multiple dedicated retrieval tools:
 
 ## Features
 
+Set the `FAQ_SEARCH_K` environment variable (default `12`) to control how many FAQ candidates are retrieved. Set `FAQ_RERANK_TOP_K` (default `3`) to control how many go to the model. Use positive integers with the rerank count at most the search count.
+
 - **Bilingual Support**: Fully functional in both French and English
 - **Streaming Responses**: Real-time output generation
 - **Conversation Memory**: Maintains context throughout the interaction

@@ -455,6 +455,11 @@ def create_custom_retriever_tool(index_name, k, top_n, description, embeddings_m
 
 @st.cache_resource
 def get_static_retriever_tools():
+    faq_search_k = int(environ.get("FAQ_SEARCH_K", "").strip() or "12")
+    faq_rerank_top_k = int(environ.get("FAQ_RERANK_TOP_K", "").strip() or "3")
+    if not 1 <= faq_rerank_top_k <= faq_search_k:
+        raise ValueError("Set 1 <= FAQ_RERANK_TOP_K <= FAQ_SEARCH_K.")
+
     voyageai_embeddings = VoyageAIEmbeddings(model="voyage-3")
 
     ceaac_retriever_tool = create_custom_retriever_tool(
@@ -467,8 +472,8 @@ def get_static_retriever_tools():
 
     ceaac_faq_tool = create_custom_retriever_tool(
         index_name="ceaac-questions-frequemment-posees-index",
-        k=12,
-        top_n=3,
+        k=faq_search_k,
+        top_n=faq_rerank_top_k,
         description="Cet outil contient des questions fréquemment posées avec les réponses suggérées par le centre CEAAC. Utilisez cet outil en parallèle avec les autres outils.",
         embeddings_model=voyageai_embeddings,
     )
