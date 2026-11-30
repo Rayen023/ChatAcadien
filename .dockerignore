@@ -51,3 +51,6 @@ logs/
 # Temporary files
 tmp/
 temp/
+
+# Private search snapshots
+.local-indexes/

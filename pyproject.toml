@@ -12,6 +12,7 @@ dependencies = [
     "langchain-pinecone",
     "langchain-text-splitters",
     "langchain-voyageai",
+    "numpy>=2.5.5",
     "pymongo",
     "python-dotenv",
     "streamlit",

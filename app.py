@@ -2,9 +2,13 @@ import asyncio
 import logging
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache, partial
 from os import environ
+from time import monotonic
 
+import requests
 import streamlit as st
 from dotenv import load_dotenv
 from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
@@ -17,16 +21,21 @@ from langchain_classic.storage import LocalFileStore
 from langchain_classic.storage._lc_store import create_kv_docstore
 from langchain_community.callbacks.streamlit import StreamlitCallbackHandler
 from langchain_community.tools import BraveSearch
+from langchain_community.utilities.brave_search import BraveSearchWrapper
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.tools.retriever import create_retriever_tool
 from langchain_openai import ChatOpenAI
 from langchain_pinecone import PineconeVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_voyageai import VoyageAIEmbeddings, VoyageAIRerank
+from pydantic import SecretStr
 from pymongo.mongo_client import MongoClient
 from pymongo.server_api import ServerApi
 from streamlit.runtime.scriptrunner import get_script_run_ctx
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_random
+
+from local_search import LocalFirstVectorStore
+from voyage_search import SearchEmbeddings, SearchReranker
 
 load_dotenv()
 
@@ -65,18 +74,22 @@ def get_env_variable(var_name):
                     return value.strip()
             elif value is not None:
                 return value
-    except Exception as e:
-        logger.error("Error reading config variable %s: %s", var_name, str(e))
+    except FileNotFoundError:
+        pass
     return None
 
 
 DEFAULT_MODEL = (
     get_env_variable("DEFAULT_MODEL") or "deepseek/deepseek-v4.1-flash-1017"
 )
-FALLBACK_MODEL = get_env_variable("FALLBACK_MODEL") or DEFAULT_MODEL
+FALLBACK_MODEL = get_env_variable("FALLBACK_MODEL")
 
-if "DEFAULT_MODEL_NAME" not in st.session_state:
-    st.session_state["DEFAULT_MODEL_NAME"] = DEFAULT_MODEL
+
+def get_chat_max_output_tokens():
+    limit = int(environ.get("CHAT_MAX_OUTPUT_TOKENS", "").strip() or "32768")
+    if limit < 1:
+        raise ValueError("CHAT_MAX_OUTPUT_TOKENS must be a positive integer.")
+    return limit
 
 
 def _get_session_id():
@@ -353,49 +366,45 @@ with st.sidebar:
 
 prompt = st.chat_input("Message ChatAcadien...")
 
-@st.cache_resource
-def get_mongo_client():
+@lru_cache(maxsize=1)
+def get_mongo_client(mongo_uri):
+    return MongoClient(mongo_uri, server_api=ServerApi("1"), timeoutMS=4000)
+
+
+@st.cache_resource(show_spinner=False)
+def mongo_writer():
+    # One worker preserves submission order for snapshots of the same chat.
+    return ThreadPoolExecutor(max_workers=1, thread_name_prefix="chatacadien-mongo")
+
+
+def write_mongo(mongo_uri, collection_name, payload, chat_id):
+    try:
+        collection = get_mongo_client(mongo_uri)["chatdb"][collection_name]
+        if chat_id is None:
+            collection.insert_one(payload)
+        else:
+            collection.update_one({"_id": chat_id}, {"$set": payload}, upsert=True)
+    except Exception as error:
+        logger.error("MongoDB %s write failed (%s)", collection_name, type(error).__name__)
+
+
+def queue_mongo_write(collection_name, messages, chat_id=None, **fields):
+    if DEBUGGING:
+        return
     mongo_uri = get_env_variable("MONGO_URI")
-    if not mongo_uri:
-        return None
-    return MongoClient(mongo_uri, server_api=ServerApi("1"))
-
-
-if DEBUGGING:
-
-    def save_chat_logs():
-        pass
-
-else:
-
-    def save_chat_logs():
-        try:
-            client = get_mongo_client()
-            if client is None:
-                return
-            db = client["chatdb"]
-            collection = db["conversation_logs"]
-
-            if "messages" in st.session_state:
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                chat_id = st.session_state["chat_id"]
-                collection.update_one(
-                    {"_id": chat_id},
-                    {
-                        "$set": {
-                            "timestamp": timestamp,
-                            "messages": st.session_state["messages"],
-                        }
-                    },
-                    upsert=True,
-                )
-
-        except Exception as e:
-            logger.error("An error occurred while logging the conversation: %s", str(e))
+    if mongo_uri:
+        payload = {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "messages": [message.copy() for message in messages if not message.get("error")],
+            **fields,
+        }
+        mongo_writer().submit(write_mongo, mongo_uri, collection_name, payload, chat_id)
 
 
 def gen_create_custom_retriever_tool(index_name, top_n, description, embeddings_model):
-    vectorstore = PineconeVectorStore(index_name=index_name, embedding=embeddings_model)
+    vectorstore = LocalFirstVectorStore(
+        index_name, partial(PineconeVectorStore, index_name=index_name, embedding=embeddings_model)
+    )
 
     child_splitter = RecursiveCharacterTextSplitter(
         chunk_size=1024,
@@ -419,7 +428,7 @@ def gen_create_custom_retriever_tool(index_name, top_n, description, embeddings_
         child_splitter=child_splitter,
     )
 
-    compressor = VoyageAIRerank(model="rerank-2", top_k=top_n)
+    compressor = SearchReranker(top_k=top_n)
     pipeline_compressor = DocumentCompressorPipeline(transformers=[compressor])
     compression_retriever = ContextualCompressionRetriever(
         base_compressor=pipeline_compressor, base_retriever=retriever
@@ -433,14 +442,16 @@ def gen_create_custom_retriever_tool(index_name, top_n, description, embeddings_
 
 
 def create_custom_retriever_tool(index_name, k, top_n, description, embeddings_model):
-    vectorstore = PineconeVectorStore(index_name=index_name, embedding=embeddings_model)
+    vectorstore = LocalFirstVectorStore(
+        index_name, partial(PineconeVectorStore, index_name=index_name, embedding=embeddings_model)
+    )
 
     retriever = vectorstore.as_retriever(
         search_type="similarity",
         search_kwargs={"k": k},
     )
 
-    compressor = VoyageAIRerank(model="rerank-2", top_k=top_n)
+    compressor = SearchReranker(top_k=top_n)
     pipeline_compressor = DocumentCompressorPipeline(transformers=[compressor])
     compression_retriever = ContextualCompressionRetriever(
         base_compressor=pipeline_compressor, base_retriever=retriever
@@ -460,7 +471,7 @@ def get_static_retriever_tools():
     if not 1 <= faq_rerank_top_k <= faq_search_k:
         raise ValueError("Set 1 <= FAQ_RERANK_TOP_K <= FAQ_SEARCH_K.")
 
-    voyageai_embeddings = VoyageAIEmbeddings(model="voyage-3")
+    voyageai_embeddings = SearchEmbeddings(model="voyage-3")
 
     ceaac_retriever_tool = create_custom_retriever_tool(
         index_name="ceaac-general-info-index",
@@ -501,6 +512,36 @@ RÈGLES STRICTES D'UTILISATION:
     return [ceaac_faq_tool, ceaac_retriever_tool, genealogie_retriever_tool]
 
 
+def retryable_search_error(error):
+    if isinstance(error, (requests.ConnectionError, requests.Timeout)):
+        return True
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        code = error.response.status_code
+        return code in (408, 429) or 500 <= code < 600
+    return False
+
+
+class BoundedBraveSearch(BraveSearchWrapper):
+    @retry(
+        retry=retry_if_exception(retryable_search_error),
+        stop=stop_after_attempt(2),
+        wait=wait_random(0.4, 0.8),
+        reraise=True,
+    )
+    def _search_request(self, query):
+        response = requests.get(
+            self.base_url,
+            params={**self.search_kwargs, "q": query, "extra_snippets": True},
+            headers={
+                "X-Subscription-Token": self.api_key.get_secret_value(),
+                "Accept": "application/json",
+            },
+            timeout=(3, 8),
+        )
+        response.raise_for_status()
+        return response.json().get("web", {}).get("results", [])
+
+
 def get_brave_search_tool(years_limit=None):
     search_kwargs = {
         "count": 3,
@@ -511,9 +552,11 @@ def get_brave_search_tool(years_limit=None):
         end_date = datetime.now().strftime("%Y-%m-%d")
         search_kwargs["freshness"] = f"{start_date}to{end_date}"
 
-    search = BraveSearch.from_api_key(
-        api_key=get_env_variable("BRAVE_API_KEY") or "",
-        search_kwargs=search_kwargs,
+    search = BraveSearch(
+        search_wrapper=BoundedBraveSearch(
+            api_key=SecretStr(get_env_variable("BRAVE_API_KEY") or ""),
+            search_kwargs=search_kwargs,
+        ),
     )
     search.description = "Un moteur de recherche web utile pour répondre à des questions sur des événements actuels ou des sujets spécifiques, comme le patrimoine acadien (histoire de l'Acadie, recettes, cuisine ou musique acadienne...). L'entrée doit être une requête de recherche."
     return search
@@ -551,8 +594,12 @@ for message in st.session_state.messages:
         modified_content = escape_dollar_signs(message["content"])
 
         with st.chat_message(message["role"], avatar="Images/avatarchat.png"):
-            st.write(modified_content)
-        chat_history.append(AIMessage(content=message["content"]))
+            if message.get("error"):
+                st.warning(modified_content)
+            else:
+                st.write(modified_content)
+        if not message.get("error"):
+            chat_history.append(AIMessage(content=message["content"]))
 
     elif message["role"] == "user":
         with st.chat_message(message["role"], avatar="Images/avataruser.png"):
@@ -566,19 +613,18 @@ if prompt:
         st.write(prompt)
 
 
-def build_agent_executor(model_name=None):
-    current_model = model_name or st.session_state.get(
-        "DEFAULT_MODEL_NAME", DEFAULT_MODEL
-    )
+def build_agent_executor():
+    models = list(dict.fromkeys(model for model in (DEFAULT_MODEL, FALLBACK_MODEL) if model))
 
     model = ChatOpenAI(
         openai_api_key=get_env_variable("OPENROUTER_API_KEY"),
         openai_api_base=get_env_variable("OPENROUTER_BASE_URL"),
-        model_name=current_model,
+        model_name=DEFAULT_MODEL,
+        extra_body={"models": models} if len(models) > 1 else None,
         temperature=0.1,
-        max_tokens=8096,
-        timeout=None,
-        max_retries=2,
+        max_tokens=get_chat_max_output_tokens(),
+        timeout=float(environ.get("OPENROUTER_TIMEOUT_SECONDS", "45")),
+        max_retries=int(environ.get("OPENROUTER_MAX_RETRIES", "1")),
         streaming=True,
     )
 
@@ -595,117 +641,82 @@ def build_agent_executor(model_name=None):
     )
 
 
-async def process_events(model_name=None):
-    agent_executor = build_agent_executor(model_name=model_name)
+def answer_text(content):
+    if isinstance(content, (str, list)):
+        return AIMessage(content=content).text
+    return ""
 
+
+async def process_events(agent_executor, agent_input, placeholder):
     accumulated_text = ""
-    st.session_state["accumulated_text"] = ""
+    next_update = 0.0
     async for event in agent_executor.astream_events(
-        {
-            "input": st.session_state.messages[-1]["content"],
-            "chat_history": chat_history,
-        },
-        version="v2",
+        agent_input, config={"run_name": "chat_turn"}, version="v2"
     ):
         if event["event"] == "on_chat_model_stream":
-            content = event["data"]["chunk"].content
+            chunk = event["data"]["chunk"]
+            if chunk.response_metadata.get("finish_reason") == "error":
+                raise RuntimeError("Model stream ended with an error")
+            content = chunk.text
             if content:
-                accumulated_text += escape_dollar_signs(content)
-                message_placeholder.markdown(accumulated_text)
-                st.session_state["accumulated_text"] = accumulated_text
+                accumulated_text += content
+                now = monotonic()
+                if now >= next_update:
+                    placeholder.markdown(escape_dollar_signs(accumulated_text))
+                    next_update = now + 0.075
         elif event["event"] == "on_tool_end":
-            st.session_state["accumulated_text"] = ""
             accumulated_text = ""
-            message_placeholder.empty()
+            next_update = 0.0
+            placeholder.empty()
+        elif event["event"] == "on_chain_end" and event["name"] == "chat_turn":
+            return answer_text(event["data"]["output"].get("output"))
+    return ""
 
 
-async def generate_response():
-    max_retries = 2
-    retry_count = 0
-
-    models = [
-        st.session_state.get("DEFAULT_MODEL_NAME", DEFAULT_MODEL),
-        FALLBACK_MODEL,
-    ]
-
-    while retry_count < max_retries:
+if st.session_state.messages[-1]["role"] == "user":
+    agent_input = {
+        "input": st.session_state.messages[-1]["content"],
+        "chat_history": chat_history if prompt else chat_history[:-1],
+    }
+    with st.chat_message("assistant", avatar="Images/avatarchat.png") as assistant:
+        placeholder = st.empty()
         try:
-            current_model = models[retry_count]
-            logger.info("Attempting with model: %s", current_model)
-            await process_events(model_name=current_model)
-            break
-        except Exception as e:
-            retry_count += 1
-            logger.error(
-                "Error with %s: %s. Retrying %d/%d...",
-                current_model,
-                e,
-                retry_count,
-                max_retries,
-            )
-            if retry_count < max_retries:
-                await asyncio.sleep(1)
-
-    if retry_count == max_retries:
-        logger.error("Max retries reached. Could not complete the task with any model.")
-
-
-feedback_container = None
-
-if DEBUGGING:
-
-    if st.session_state.messages[-1]["role"] != "assistant":
-        agent_executor = build_agent_executor()
-        st_callback = StreamlitCallbackHandler(
-            st.chat_message("assistant", avatar="Images/avatarchat.png"),
-            expand_new_thoughts=True,
-            collapse_completed_thoughts=False,
-            max_thought_containers=4,
-        )
-        response = agent_executor.invoke(
-            {
-                "input": st.session_state.messages[-1]["content"],
-                "chat_history": chat_history,
-            },
-            {
-                "callbacks": [st_callback],
-            },
-        )
-        try:
-            modified_content = escape_dollar_signs(response["output"][0]["text"])
-        except Exception:
-            modified_content = escape_dollar_signs(response["output"])
-
-        st.write(modified_content)
-
-        message = {"role": "assistant", "content": modified_content}
-        st.session_state.messages.append(message)
-        message_placeholder = st.empty()
-        st.session_state["feedback_container"] = False
-        feedback_container = st.container()
-else:
-    if st.session_state.messages[-1]["role"] != "assistant":
-        with st.chat_message("assistant", avatar="Images/avatarchat.png"):
             with st.spinner(shown_strings["thinking"]):
-                message_placeholder = st.empty()
-                st.session_state["feedback_container"] = False
-                feedback_container = st.container()
-                feedback_container.empty()
-                st.session_state["accumulated_text"] = ""
-                asyncio.run(generate_response())
-                final_text = st.session_state.get("accumulated_text", "")
-                if not final_text:
-                    final_text = (
-                        "Une erreur temporaire s'est produite. Veuillez réessayer."
-                        if st.session_state["language"] == "Français"
-                        else "A temporary error occurred. Please try again."
+                agent_executor = build_agent_executor()
+                if DEBUGGING:
+                    callback = StreamlitCallbackHandler(
+                        assistant,
+                        expand_new_thoughts=True,
+                        collapse_completed_thoughts=False,
+                        max_thought_containers=4,
                     )
-                    message_placeholder.warning(final_text)
-                message = {
-                    "role": "assistant",
-                    "content": final_text,
-                }
-                st.session_state.messages.append(message)
+                    response = agent_executor.invoke(agent_input, {"callbacks": [callback]})
+                    final_text = answer_text(response["output"])
+                else:
+                    final_text = asyncio.run(
+                        process_events(agent_executor, agent_input, placeholder)
+                    )
+                if not final_text.strip():
+                    raise ValueError("Agent produced no response")
+        except Exception as error:
+            logger.error("Chat response failed (%s)", type(error).__name__)
+            final_text = (
+                "La réponse n'a pas pu être générée. Veuillez réessayer."
+                if st.session_state["language"] == "Français"
+                else "The response could not be generated. Please try again."
+            )
+            placeholder.warning(final_text)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": final_text, "error": True}
+            )
+        else:
+            placeholder.markdown(escape_dollar_signs(final_text))
+            st.session_state.messages.append({"role": "assistant", "content": final_text})
+            queue_mongo_write(
+                "conversation_logs",
+                st.session_state.messages,
+                chat_id=st.session_state["chat_id"],
+            )
 
 
 def rerun_last_question():
@@ -717,34 +728,15 @@ def log_feedback():
     st.toast(shown_strings["feedback"], icon=":material/thumbs_up_down:")
 
 
-if DEBUGGING:
-
-    def save_to_db(feedback_msg):
-        pass
-
-else:
-
-    def save_to_db(feedback_msg):
-        log_feedback()
-        try:
-            client = get_mongo_client()
-            if client is None:
-                return
-            db = client["chatdb"]
-            collection = db["feedback_logs"]
-
-            if "messages" in st.session_state:
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                collection.insert_one(
-                    {
-                        "timestamp": timestamp,
-                        "messages": st.session_state["messages"][-2:],
-                        "feedback_msg": str(feedback_msg) if feedback_msg else "",
-                    },
-                )
-
-        except Exception as e:
-            logger.error("An error occurred while logging feedback: %s", str(e))
+def save_to_db(feedback_msg):
+    if DEBUGGING:
+        return
+    log_feedback()
+    queue_mongo_write(
+        "feedback_logs",
+        st.session_state.messages[-2:],
+        feedback_msg=str(feedback_msg) if feedback_msg else "",
+    )
 
 
 @st.fragment
@@ -779,17 +771,16 @@ def feedback():
         ):
             n_feedback()
 
-    save_chat_logs()
 
 
-if (
-    feedback_container is not None
-    and len(st.session_state.messages) > 1
-    and st.session_state.messages[-1]["role"] == "assistant"
-    and not st.session_state.get("feedback_container", False)
-):
-    st.session_state["feedback_container"] = True
-    with feedback_container:
+if len(st.session_state.messages) > 1 and st.session_state.messages[-1]["role"] == "assistant":
+    if st.session_state.messages[-1].get("error"):
+        st.button(
+            shown_strings["retry_help"],
+            icon=":material/autorenew:",
+            on_click=rerun_last_question,
+        )
+    else:
         feedback()
 
 
