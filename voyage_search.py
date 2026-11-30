@@ -1,13 +1,22 @@
 import asyncio
 import logging
 import os
+from typing import cast
 
 from langchain_core.documents.compressor import BaseDocumentCompressor
 from langchain_core.utils import secret_from_env
 from langchain_voyageai import VoyageAIEmbeddings
-from openai import OpenAI, OpenAIError
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, model_validator
-from voyageai import AsyncClient, Client
+from openai import OpenAI, OpenAIError, omit
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SecretStr,
+    model_validator,
+)
+from voyageai.client import Client
+from voyageai.client_async import AsyncClient
 from voyageai.error import (
     APIConnectionError,
     RateLimitError,
@@ -87,7 +96,7 @@ class Voyage4Embeddings(SearchEmbeddings):
                 [text], model=self.model, input_type="query",
                 truncation=self.truncation, output_dimension=self.output_dimension,
             )
-            return result.embeddings[0]
+            return cast(list[float], result.embeddings[0])
         except TRANSIENT_VOYAGE_ERRORS as error:
             return self._embed_query_with_openrouter(text, error)
 
@@ -109,7 +118,7 @@ class Voyage4Embeddings(SearchEmbeddings):
             result = self._fallback_client.embeddings.create(
                 model=self._fallback_model,
                 input=text,
-                dimensions=self.output_dimension,
+                dimensions=self.output_dimension if self.output_dimension is not None else omit,
                 encoding_format="float",
                 extra_body={"input_type": "search_query"},
             )
@@ -167,7 +176,7 @@ class SearchReranker(BaseDocumentCompressor):
             else:
                 body["top_n"] = top_n
             try:
-                payload = client.post("/rerank", body=body, cast_to=object)
+                payload = client.post("/rerank", body=body, cast_to=dict)
                 if direct:
                     payload = {"results": payload["data"], "usage": payload.get("usage")}
                 response = RerankResponse.model_validate(payload)

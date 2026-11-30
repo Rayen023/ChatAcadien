@@ -617,12 +617,12 @@ def build_agent_executor():
     models = list(dict.fromkeys(model for model in (DEFAULT_MODEL, FALLBACK_MODEL) if model))
 
     model = ChatOpenAI(
-        openai_api_key=get_env_variable("OPENROUTER_API_KEY"),
-        openai_api_base=get_env_variable("OPENROUTER_BASE_URL"),
-        model_name=DEFAULT_MODEL,
+        api_key=get_env_variable("OPENROUTER_API_KEY"),  # pyright: ignore[reportArgumentType]
+        base_url=get_env_variable("OPENROUTER_BASE_URL"),
+        model=DEFAULT_MODEL,
         extra_body={"models": models} if len(models) > 1 else None,
         temperature=0.1,
-        max_tokens=get_chat_max_output_tokens(),
+        max_completion_tokens=get_chat_max_output_tokens(),
         timeout=float(environ.get("OPENROUTER_TIMEOUT_SECONDS", "45")),
         max_retries=int(environ.get("OPENROUTER_MAX_RETRIES", "1")),
         streaming=True,
@@ -678,7 +678,8 @@ if st.session_state.messages[-1]["role"] == "user":
         "input": st.session_state.messages[-1]["content"],
         "chat_history": chat_history if prompt else chat_history[:-1],
     }
-    with st.chat_message("assistant", avatar="Images/avatarchat.png") as assistant:
+    assistant = st.chat_message("assistant", avatar="Images/avatarchat.png")
+    with assistant:
         placeholder = st.empty()
         try:
             with st.spinner(shown_strings["thinking"]):
@@ -706,7 +707,7 @@ if st.session_state.messages[-1]["role"] == "user":
                 else "The response could not be generated. Please try again."
             )
             placeholder.warning(final_text)
-            st.session_state.messages.append(
+            st.session_state["messages"].append(
                 {"role": "assistant", "content": final_text, "error": True}
             )
         else:

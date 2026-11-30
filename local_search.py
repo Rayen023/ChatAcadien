@@ -67,7 +67,10 @@ class LocalFirstVectorStore(VectorStore):
             return None
 
     def _search_local(self, query_vector, k, filters):
-        vectors, documents = self._snapshot
+        snapshot = self._snapshot
+        if snapshot is None:
+            raise ValueError("Local snapshot is unavailable")
+        vectors, documents = snapshot
         query = np.asarray(query_vector, dtype=np.float32)
         if query.shape != (EMBEDDING_DIMENSION,) or not np.isfinite(query).all():
             raise ValueError("Invalid Voyage 4 query vector")

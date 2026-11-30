@@ -49,3 +49,13 @@ Set the `FAQ_SEARCH_K` environment variable (default `12`) to control how many F
 - **Parent-Child Document Linking**: Preserves broader context of source documents
 - **User Feedback System**: Collects and logs user feedback for continuous improvement
 - **Web Search Integration**: Supplements knowledge with current information when needed
+
+## Development checks
+
+Install the development dependencies and run the lint and type checks from the project directory:
+
+```sh
+uv sync
+uv run ruff check .
+uv run pyright
+```
