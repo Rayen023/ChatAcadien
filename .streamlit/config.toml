@@ -1,8 +1,9 @@
 [theme]
 base = "light"
+primaryColor = "#9e263b"
 
 [client]
-toolbarMode = "minimal" 
+toolbarMode = "minimal"
 showErrorDetails = false
 
 [ui]
