@@ -11,11 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: Install Python dependencies
-        run: uv sync --frozen
-      - name: Run Python tests
-        run: uv run pytest -q
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -28,6 +23,11 @@ jobs:
           pnpm install --frozen-lockfile --allow-build=esbuild --allow-build=@tailwindcss/oxide
           pnpm typecheck
           pnpm build
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Python dependencies
+        run: uv sync --frozen
+      - name: Run Python tests
+        run: uv run pytest -q
 
   deploy:
     needs: [test]
