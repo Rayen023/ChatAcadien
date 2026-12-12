@@ -1,0 +1,34 @@
+"""Cached OpenRouter-backed ChatOpenAI client factory."""
+
+from functools import lru_cache
+
+from langchain_openai import ChatOpenAI
+from pydantic import SecretStr
+
+from backend.core.config import get_env_str
+
+OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
+
+
+@lru_cache(maxsize=8)
+def get_chat_model(
+    model: str,
+    fallback_model: str | None = None,
+    temperature: float = 0.1,
+    max_output_tokens: int = 32768,
+    timeout_seconds: float = 45.0,
+    max_retries: int = 1,
+) -> ChatOpenAI:
+    """Return a cached ChatOpenAI instance configured for OpenRouter streaming."""
+    models = list(dict.fromkeys(m for m in (model, fallback_model) if m))
+    return ChatOpenAI(
+        api_key=SecretStr(get_env_str("OPENROUTER_API_KEY") or ""),
+        base_url=get_env_str("OPENROUTER_BASE_URL", OPENROUTER_DEFAULT_BASE_URL),
+        model=model,
+        extra_body={"models": models} if len(models) > 1 else None,
+        temperature=temperature,
+        max_completion_tokens=max_output_tokens,
+        timeout=timeout_seconds,
+        max_retries=max_retries,
+        streaming=True,
+    )

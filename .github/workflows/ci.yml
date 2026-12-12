@@ -11,8 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder for future tests
-        run: echo "No automated tests configured yet"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Python dependencies
+        run: uv sync --frozen
+      - name: Run Python tests
+        run: uv run pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.29.0"
+      - name: Install, typecheck, and build frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile --allow-build=esbuild --allow-build=@tailwindcss/oxide
+          pnpm typecheck
+          pnpm build
 
   deploy:
     needs: [test]

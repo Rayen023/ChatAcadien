@@ -1,0 +1,32 @@
+{
+  "name": "chatacadien-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "react-router dev",
+    "build": "react-router build",
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/98c600311e5a9458fe3b5c2d2f1cce0db0088a44.tar.gz",
+    "@react-router/node": "^7.18.7",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "react-router": "^7.6.0",
+    "remark-gfm": "^4.0.1",
+    "isbot": "^5"
+  },
+  "devDependencies": {
+    "@react-router/dev": "^7.6.0",
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3"
+  }
+}

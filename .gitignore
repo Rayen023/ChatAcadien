@@ -163,3 +163,8 @@ cython_debug/
 /PRODUCT.md
 /.impeccable/config.json
 /.scratch/
+
+# Frontend build artifacts
+/frontend/node_modules/
+/frontend/build/
+/frontend/.react-router/

@@ -1,3 +1,13 @@
+FROM node:22-slim AS frontend-builder
+
+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
+
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --allow-build=esbuild --allow-build=@tailwindcss/oxide
+
+COPY frontend/ ./
+RUN pnpm build
 
 FROM python:3.12.11-slim
 
@@ -6,7 +16,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
-
 
 ADD https://astral.sh/uv/install.sh /uv-installer.sh
 RUN sh /uv-installer.sh && rm /uv-installer.sh
@@ -19,10 +28,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv venv --python 3.12.11 && uv sync --frozen --no-dev
 
-RUN printf '#!/bin/bash\nexec uv run streamlit run app.py --server.headless=true --server.port 8086 --server.address 0.0.0.0 --server.fileWatcherType none --browser.gatherUsageStats=false --logger.level=info\n' > /app/start.sh && chmod +x /app/start.sh
-
 COPY . .
+COPY --from=frontend-builder /app/frontend/build/client ./frontend/build/client
 
 EXPOSE 8086
 
-CMD ["/app/start.sh"]
+CMD ["uv", "run", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8086"]

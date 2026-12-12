@@ -54,3 +54,8 @@ temp/
 
 # Private search snapshots
 .local-indexes/
+
+# Frontend build artifacts
+frontend/node_modules/
+frontend/build/
+frontend/.react-router/
