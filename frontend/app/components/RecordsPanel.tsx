@@ -1,5 +1,5 @@
 import { CollapsibleCard } from "@chatacadien/ui";
-import { BookOpen } from "lucide-react";
+import { BookOpen, FileText, Search, X } from "lucide-react";
 import { useState } from "react";
 import { type AppStrings, COVERED_FAMILIES } from "../i18n";
 
@@ -21,53 +21,77 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
       title={strings.documents}
       icon={<BookOpen className="h-4 w-4" />}
       defaultOpen={defaultOpen}
-      bodyClassName="space-y-3.5 border-t border-[var(--border-subtle)] px-4 py-3.5 text-sm"
+      bodyClassName="space-y-3 border-t border-[var(--border-subtle)] p-3 text-xs"
     >
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+          <h3 className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             {strings.records}
           </h3>
-          <span className="tabular-nums rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[0.7rem] font-medium text-[var(--text-secondary)]">
+          <span className="tabular-nums shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[0.68rem] font-medium text-[var(--text-secondary)]">
             {normalized
-              ? `${matches.length} / ${COVERED_FAMILIES.length}`
+              ? `${matches.length}/${COVERED_FAMILIES.length}`
               : COVERED_FAMILIES.length}
           </span>
         </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={strings.surname}
-          aria-label={strings.surname}
-          className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
-        />
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={strings.surname}
+            aria-label={strings.surname}
+            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] py-1.5 pr-7 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color] duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label={strings.clearSurname}
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
         {matches.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {matches.map((family) => (
-              <span
-                key={family}
-                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
-              >
-                {family}
-              </span>
-            ))}
+          <div className="max-h-40 overflow-y-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2">
+            <div className="flex flex-wrap gap-1.5">
+              {matches.map((family) => (
+                <span
+                  key={family}
+                  className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[0.72rem] font-medium text-[var(--text-secondary)]"
+                >
+                  {family}
+                </span>
+              ))}
+            </div>
           </div>
         ) : (
-          <p className="text-xs text-[var(--text-muted)]">{strings.noSurname}</p>
+          <p className="py-1 text-xs text-[var(--text-muted)]">{strings.noSurname}</p>
         )}
-        <p className="text-xs italic text-[var(--text-muted)]">
+
+        <p className="text-[0.7rem] leading-snug italic text-[var(--text-muted)]">
           {strings.recordsCaption}
         </p>
       </div>
 
       <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+        <h3 className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
           Centre d’études acadiennes Anselme-Chiasson (CEAAC)
         </h3>
-        <ul className="list-disc space-y-1 pl-4 text-xs text-[var(--text-secondary)]">
+        <ul className="space-y-1">
           {strings.centreDocuments.map((doc) => (
-            <li key={doc}>{doc}</li>
+            <li
+              key={doc}
+              className="flex items-center gap-2 rounded bg-[var(--bg-subtle)]/60 px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+            >
+              <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+              <span>{doc}</span>
+            </li>
           ))}
         </ul>
       </div>

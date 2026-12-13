@@ -71,6 +71,7 @@ export interface AppStrings {
   records: string;
   recordsCaption: string;
   surname: string;
+  clearSurname: string;
   noSurname: string;
   year: string;
   yearPlaceholder: string;
@@ -96,7 +97,7 @@ export interface AppStrings {
 
 export const STRINGS: Record<Language, AppStrings> = {
   fr: {
-    documents: "Registres, noms et documents",
+    documents: "Registres et documents",
     centreDocuments: [
       "Politique d’accès (2020)",
       "Renseignements sur le site Web",
@@ -106,6 +107,7 @@ export const STRINGS: Record<Language, AppStrings> = {
     recordsCaption:
       "La généalogie des trente-sept familles hôtesses des « Retrouvailles 94 »",
     surname: "Chercher un nom de famille",
+    clearSurname: "Effacer la recherche",
     noSurname: "Aucun nom de famille couvert ne correspond à cette recherche.",
     year: "Résultats Web depuis",
     yearPlaceholder: "ex. 2015 (1901–2026)",
@@ -135,7 +137,7 @@ export const STRINGS: Record<Language, AppStrings> = {
       "© 2024 Rayen Ghali et Sid Ahmed Selouani. Tous droits réservés. Soutien technique du Centre Anselme Chiasson de la bibliothèque Champlain de l’Université de Moncton, financement de Mitacs et du Service expérientiel de l’Université de Moncton, et soutien administratif d’Assomption.",
   },
   en: {
-    documents: "Records, surnames and documents",
+    documents: "Records and documents",
     centreDocuments: [
       "Access policy (2020)",
       "Website information",
@@ -145,6 +147,7 @@ export const STRINGS: Record<Language, AppStrings> = {
     recordsCaption:
       "La généalogie des trente-sept familles hôtesses des « Retrouvailles 94 »",
     surname: "Find a surname",
+    clearSurname: "Clear search",
     noSurname: "No covered surname matches this search.",
     year: "Web results since",
     yearPlaceholder: "e.g. 2015 (1901–2026)",
