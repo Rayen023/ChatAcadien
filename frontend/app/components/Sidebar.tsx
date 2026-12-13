@@ -6,7 +6,7 @@ import {
   RelatedAppsPanel,
 } from "@chatacadien/ui";
 import { Calendar, Mail, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AppStrings } from "../i18n";
 import { RecordsPanel } from "./RecordsPanel";
 
@@ -34,45 +34,30 @@ export function SidebarContent({
   onOpenContact,
   onCloseMobile,
 }: SidebarContentProps) {
-  const [yearInput, setYearInput] = useState(
-    yearsLimit ? String(yearsLimit) : "",
-  );
-  const [yearError, setYearError] = useState(false);
-
+  const input = useRef<HTMLInputElement>(null);
+  const hint = useId();
+  const [yearInput, setYearInput] = useState(yearsLimit?.toString() ?? "");
+  const yearError =
+    !!yearInput &&
+    (Number(yearInput) < MIN_YEAR || Number(yearInput) > MAX_YEAR);
   useEffect(() => {
-    setYearInput(yearsLimit ? String(yearsLimit) : "");
-    setYearError(false);
+    setYearInput((current) => {
+      if (yearsLimit !== null) return String(yearsLimit);
+      // Keep incomplete input visible when the applied filter is removed.
+      return Number(current) >= MIN_YEAR && Number(current) <= MAX_YEAR
+        ? ""
+        : current;
+    });
   }, [yearsLimit]);
-
   const handleYearChange = (raw: string) => {
-    const digitsOnly = raw.replace(/\D/g, "").slice(0, 4);
-    setYearInput(digitsOnly);
-
-    if (digitsOnly === "") {
-      setYearError(false);
-      onYearsLimitChange(null);
-      return;
-    }
-
-    if (digitsOnly.length < 4) {
-      setYearError(false);
-      return;
-    }
-
-    const parsed = Number(digitsOnly);
-    if (parsed >= MIN_YEAR && parsed <= MAX_YEAR) {
-      setYearError(false);
-      onYearsLimitChange(parsed);
-    } else {
-      setYearError(true);
-    }
+    const digits = raw.replace(/\D/g, "").slice(0, 4);
+    const year = Number(digits);
+    const valid = year >= MIN_YEAR && year <= MAX_YEAR;
+    setYearInput(digits);
+    const next = valid ? year : null;
+    if (next !== yearsLimit) onYearsLimitChange(next);
   };
-
-  const handleClearYear = () => {
-    setYearInput("");
-    setYearError(false);
-    onYearsLimitChange(null);
-  };
+  const handleClearYear = () => handleYearChange("");
 
   return (
     <div className="space-y-4">
@@ -102,6 +87,7 @@ export function SidebarContent({
       </button>
 
       <CollapsibleCard
+        defaultOpen={yearsLimit !== null}
         title={strings.year}
         icon={<Calendar className="h-4 w-4" />}
         badge={
@@ -115,7 +101,10 @@ export function SidebarContent({
       >
         <div className="relative">
           <input
-            id="years-limit-input"
+            ref={input}
+            name="year"
+            autoComplete="off"
+            aria-describedby={hint}
             type="text"
             inputMode="numeric"
             maxLength={4}
@@ -124,7 +113,7 @@ export function SidebarContent({
             placeholder={strings.yearPlaceholder}
             aria-label={strings.year}
             aria-invalid={yearError}
-            className={`tabular-nums w-full rounded border bg-[var(--bg-page)] px-3 py-1.5 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus:outline-none ${
+            className={`tabular-nums w-full rounded border bg-[var(--bg-page)] px-3 py-1.5 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out ${
               yearError
                 ? "border-[var(--danger-border)] focus:border-[var(--danger-text)]"
                 : "border-[var(--border-strong)] hover:border-[var(--accent-border)] focus:border-[var(--accent)]"
@@ -133,7 +122,10 @@ export function SidebarContent({
           {yearInput && (
             <button
               type="button"
-              onClick={handleClearYear}
+              onClick={() => {
+                input.current?.focus();
+                handleClearYear();
+              }}
               aria-label={strings.clearYear}
               title={strings.clearYear}
               className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
@@ -142,15 +134,17 @@ export function SidebarContent({
             </button>
           )}
         </div>
-        {yearError ? (
-          <p className="text-[0.74rem] text-[var(--danger-text)]">
-            {strings.yearRangeError} {MAX_YEAR}.
-          </p>
-        ) : (
-          <p className="text-[0.74rem] leading-snug text-[var(--text-muted)]">
-            {strings.yearScope}
-          </p>
-        )}
+        <div id={hint} role="status">
+          {yearError ? (
+            <p className="text-[0.74rem] text-[var(--danger-text)]">
+              {strings.yearRangeError} {MAX_YEAR}.
+            </p>
+          ) : (
+            <p className="text-[0.74rem] leading-snug text-[var(--text-muted)]">
+              {strings.yearScope}
+            </p>
+          )}
+        </div>
       </CollapsibleCard>
 
       <RelatedAppsPanel currentApp="chatacadien" language={language} />

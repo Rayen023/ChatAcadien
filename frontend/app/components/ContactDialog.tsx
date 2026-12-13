@@ -31,7 +31,7 @@ export function ContactDialog({ open, onClose, language }: ContactDialogProps) {
         {strings.subject}
       </p>
 
-      <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-0.5">
+      <div className="max-h-[60vh] space-y-2 overflow-y-auto overscroll-contain pr-0.5">
         {subjects.map((subject) => {
           const isSelected = selectedSubject === subject;
           const addresses = subjectMap[subject]?.split(" ou ") ?? [];
@@ -47,10 +47,8 @@ export function ContactDialog({ open, onClose, language }: ContactDialogProps) {
               <button
                 type="button"
                 aria-expanded={isSelected}
-                onClick={() =>
-                  setSelectedSubject(isSelected ? null : subject)
-                }
-                className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-[var(--text-primary)]"
+                onClick={() => setSelectedSubject(isSelected ? null : subject)}
+                className="focus-visible:-outline-offset-2 flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-[var(--text-primary)]"
               >
                 <span>{subject}</span>
                 <ChevronDown
@@ -69,7 +67,9 @@ export function ContactDialog({ open, onClose, language }: ContactDialogProps) {
                       className="flex items-center gap-2 text-sm font-medium text-[var(--accent)] hover:underline"
                     >
                       <Mail className="h-4 w-4 shrink-0" />
-                      <span>{address}</span>
+                      <span className="min-w-0 wrap-anywhere" translate="no">
+                        {address}
+                      </span>
                     </a>
                   ))}
                 </div>

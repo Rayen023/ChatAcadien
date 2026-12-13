@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import {
   APP_ICONS,
   AppShell,
@@ -11,15 +12,31 @@ import {
   buildTranscriptLabels,
   useChat,
 } from "@chatacadien/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ContactDialog } from "../components/ContactDialog";
 import { FeedbackPopover } from "../components/FeedbackPopover";
 import { SidebarContent } from "../components/Sidebar";
 import { STRINGS } from "../i18n";
 
 export default function ChatRoute() {
-  const [language, setLanguage] = useState<Language>("fr");
-  const [yearsLimit, setYearsLimit] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const language: Language = params.get("lang") === "en" ? "en" : "fr";
+  const updateParam = (key: string, value: string) => {
+    const updated = new URLSearchParams(params);
+    if (value) updated.set(key, value);
+    else updated.delete(key);
+    setParams(updated, { preventScrollReset: true });
+  };
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  const year = Number(params.get("year"));
+  const yearsLimit =
+    Number.isInteger(year) && year >= 1901 && year <= new Date().getFullYear()
+      ? year
+      : null;
+  const setYearsLimit = (next: number | null) =>
+    updateParam("year", next ? String(next) : "");
   const [contactOpen, setContactOpen] = useState(false);
 
   const strings = STRINGS[language];
@@ -45,6 +62,12 @@ export default function ChatRoute() {
     }),
   });
 
+  const insertQuestion = (question: string) => {
+    setDraft((current) =>
+      current.trim() ? current + "\n" + question : question,
+    );
+  };
+
   return (
     <>
       <AppShell
@@ -66,7 +89,12 @@ export default function ChatRoute() {
           />
         )}
         sidebarFooter={strings.copyright}
-        headerRight={<LanguageToggle language={language} onChange={setLanguage} />}
+        headerRight={
+          <LanguageToggle
+            language={language}
+            onChange={(next) => updateParam("lang", next)}
+          />
+        }
         footer={
           <div className="mx-auto max-w-3xl space-y-2">
             <ComposerNoticeBar
@@ -104,7 +132,7 @@ export default function ChatRoute() {
                 question: strings.centreExample,
               },
             ]}
-            onSelectStarter={setDraft}
+            onSelectStarter={insertQuestion}
           />
         ) : (
           <Transcript

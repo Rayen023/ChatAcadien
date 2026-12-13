@@ -1,6 +1,6 @@
 import { CollapsibleCard } from "@chatacadien/ui";
 import { BookOpen, FileText, Search, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type AppStrings, COVERED_FAMILIES } from "../i18n";
 
 interface RecordsPanelProps {
@@ -8,7 +8,11 @@ interface RecordsPanelProps {
   defaultOpen?: boolean;
 }
 
-export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps) {
+export function RecordsPanel({
+  strings,
+  defaultOpen = false,
+}: RecordsPanelProps) {
+  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
 
   const normalized = query.trim().toLowerCase();
@@ -25,10 +29,13 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
     >
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+          <h2 className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             {strings.records}
-          </h3>
-          <span className="tabular-nums shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[0.68rem] font-medium text-[var(--text-secondary)]">
+          </h2>
+          <span
+            role="status"
+            className="tabular-nums shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[0.68rem] font-medium text-[var(--text-secondary)]"
+          >
             {normalized
               ? `${matches.length}/${COVERED_FAMILIES.length}`
               : COVERED_FAMILIES.length}
@@ -39,16 +46,22 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"
+            ref={search}
+            name="surname"
+            autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={strings.surname}
+            placeholder={strings.surname + " (LeBlanc)…"}
             aria-label={strings.surname}
-            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] py-1.5 pr-7 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color] duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] py-1.5 pr-7 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color] duration-150 ease-out focus:border-[var(--accent)]"
           />
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                search.current?.focus();
+                setQuery("");
+              }}
               aria-label={strings.clearSurname}
               className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
@@ -71,7 +84,9 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
             </div>
           </div>
         ) : (
-          <p className="py-1 text-xs text-[var(--text-muted)]">{strings.noSurname}</p>
+          <p className="py-1 text-xs text-[var(--text-muted)]">
+            {strings.noSurname}
+          </p>
         )}
 
         <p className="text-[0.7rem] leading-snug italic text-[var(--text-muted)]">
@@ -80,9 +95,12 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
       </div>
 
       <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
-        <h3 className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+        <h2
+          lang="fr"
+          className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+        >
           Centre d’études acadiennes Anselme-Chiasson (CEAAC)
-        </h3>
+        </h2>
         <ul className="space-y-1">
           {strings.centreDocuments.map((doc) => (
             <li

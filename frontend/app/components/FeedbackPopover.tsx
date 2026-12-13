@@ -1,5 +1,5 @@
-import { CheckCircle2, ThumbsDown, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Loader2, CheckCircle2, ThumbsDown, X } from "lucide-react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import type { ChatMessage } from "@chatacadien/ui";
 import type { AppStrings } from "../i18n";
 
@@ -9,6 +9,8 @@ interface FeedbackPopoverProps {
 }
 
 export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const statusId = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -47,8 +49,18 @@ export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
   };
 
   return (
-    <div className="relative">
+    <div
+      className="relative min-w-0 max-w-full"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={trigger}
+        aria-expanded={open}
         type="button"
         onClick={() => {
           setOpen((prev) => !prev);
@@ -61,14 +73,17 @@ export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
       </button>
 
       {open && (
-        <div className="mt-2 w-72 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 shadow-[var(--shadow-md)] sm:w-80">
+        <div className="mt-2 max-w-full w-72 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 shadow-[var(--shadow-md)] sm:w-80">
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               {strings.feedbackHelp}
             </span>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                trigger.current?.focus();
+              }}
               aria-label={strings.close}
               className="rounded p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
@@ -79,31 +94,40 @@ export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
           <form onSubmit={handleSubmit} className="space-y-2.5">
             <input
               type="text"
+              name="feedback"
+              autoComplete="off"
+              aria-label={strings.feedbackHelp}
+              aria-describedby={statusId}
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={strings.feedbackPlaceholder}
-              className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
             />
             <button
               type="submit"
               disabled={submitting}
               className="w-full rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:opacity-50"
             >
+              {submitting && (
+                <Loader2 className="inline size-4 motion-safe:animate-spin" />
+              )}{" "}
               {strings.submitFeedback}
             </button>
           </form>
 
-          {status === "sent" && (
-            <p className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{strings.feedback}</span>
-            </p>
-          )}
-          {status === "error" && (
-            <p className="mt-2.5 text-xs text-[var(--danger-text)]">
-              {strings.feedbackFailed}
-            </p>
-          )}
+          <div role="status" id={statusId}>
+            {status === "sent" && (
+              <p className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>{strings.feedback}</span>
+              </p>
+            )}
+            {status === "error" && (
+              <p className="mt-2.5 text-xs text-[var(--danger-text)]">
+                {strings.feedbackFailed}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>
