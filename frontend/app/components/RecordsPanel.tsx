@@ -28,7 +28,7 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             {strings.records}
           </h3>
-          <span className="tabular-nums rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[0.7rem] font-medium text-[var(--text-secondary)]">
+          <span className="tabular-nums rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[0.7rem] font-medium text-[var(--text-secondary)]">
             {normalized
               ? `${matches.length} / ${COVERED_FAMILIES.length}`
               : COVERED_FAMILIES.length}
@@ -40,14 +40,14 @@ export function RecordsPanel({ strings, defaultOpen = false }: RecordsPanelProps
           onChange={(e) => setQuery(e.target.value)}
           placeholder={strings.surname}
           aria-label={strings.surname}
-          className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+          className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
         />
         {matches.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {matches.map((family) => (
               <span
                 key={family}
-                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
+                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
               >
                 {family}
               </span>

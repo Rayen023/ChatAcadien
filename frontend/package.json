@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/599332f44ab1aac3f40790957e5d066472718767.tar.gz",
+    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/eb696dd2c6400eb1370e2eb12fb2b47edac7622e.tar.gz",
     "@react-router/node": "^8.5.4",
     "isbot": "^5.2.5",
     "lucide-react": "^1.90.0",

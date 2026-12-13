@@ -38,7 +38,7 @@ export function ContactDialog({ open, onClose, language }: ContactDialogProps) {
           return (
             <div
               key={subject}
-              className={`overflow-hidden rounded-xl border transition-[border-color,background-color] duration-150 ease-out ${
+              className={`overflow-hidden rounded-md border transition-[border-color,background-color] duration-150 ease-out ${
                 isSelected
                   ? "border-[var(--accent-border)] bg-[var(--accent-soft)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)]"

@@ -3,6 +3,7 @@ import {
   AppShell,
   COMMON_UI_COPY,
   Composer,
+  ComposerNoticeBar,
   type Language,
   LanguageToggle,
   Transcript,
@@ -10,7 +11,6 @@ import {
   buildTranscriptLabels,
   useChat,
 } from "@chatacadien/ui";
-import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { ContactDialog } from "../components/ContactDialog";
 import { FeedbackPopover } from "../components/FeedbackPopover";
@@ -21,7 +21,6 @@ export default function ChatRoute() {
   const [language, setLanguage] = useState<Language>("fr");
   const [yearsLimit, setYearsLimit] = useState<number | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const strings = STRINGS[language];
   const common = COMMON_UI_COPY[language];
@@ -70,42 +69,11 @@ export default function ChatRoute() {
         headerRight={<LanguageToggle language={language} onChange={setLanguage} />}
         footer={
           <div className="mx-auto max-w-3xl space-y-2">
-            <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-              <span>{strings.recording}</span>
-              <button
-                type="button"
-                onClick={() => setPrivacyOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--text-secondary)] underline underline-offset-2 transition-[color,background-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-                <span>{strings.privacy}</span>
-              </button>
-
-              {privacyOpen && (
-                <div className="absolute right-0 bottom-8 z-30 w-80 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 text-xs text-[var(--text-secondary)] shadow-[var(--shadow-md)]">
-                  <p className="leading-relaxed">{strings.privacyDetails}</p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPrivacyOpen(false);
-                        setContactOpen(true);
-                      }}
-                      className="font-medium text-[var(--accent)] hover:underline"
-                    >
-                      {strings.contact}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPrivacyOpen(false)}
-                      className="rounded-md px-2 py-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                    >
-                      {common.close}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <ComposerNoticeBar
+              language={language}
+              contactLabel={strings.contact}
+              onOpenContact={() => setContactOpen(true)}
+            />
 
             <Composer
               value={draft}
@@ -144,7 +112,6 @@ export default function ChatRoute() {
             phase={phase}
             isStreaming={isStreaming}
             labels={buildTranscriptLabels(language, {
-              verification: strings.verification,
               contact: strings.contact,
               responseEmpty: strings.responseEmpty,
               responseFailed: strings.responseFailed,

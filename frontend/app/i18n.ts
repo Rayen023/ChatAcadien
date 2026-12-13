@@ -80,10 +80,6 @@ export interface AppStrings {
   intro: string;
   genealogyExample: string;
   centreExample: string;
-  recording: string;
-  privacy: string;
-  privacyDetails: string;
-  verification: string;
   question: string;
   responseEmpty: string;
   responseFailed: string;
@@ -121,12 +117,6 @@ export const STRINGS: Record<Language, AppStrings> = {
       "Explorez des registres généalogiques acadiens (1700–1900) ou posez une question sur le Centre d’études acadiennes Anselme-Chiasson (CEAAC).",
     genealogyExample: "Trouver les LeBlanc au XIXe siècle",
     centreExample: "Comment consulter les archives du CEAAC ?",
-    recording: "Clavardage enregistré. Évitez les détails privés sur les personnes vivantes.",
-    privacy: "Confidentialité",
-    privacyDetails:
-      "ChatAcadien conserve l’historique des conversations pour améliorer le service. Les signalements incluent l’échange concerné. Pour connaître la durée de conservation d’un échange ou d’un signalement, contactez le centre.",
-    verification:
-      "Vérifiez les renseignements importants à l’aide des sources citées ou auprès du centre.",
     question: "Posez une question à ChatAcadien",
     responseEmpty:
       "Cette question n’a pas reçu de réponse. Ajoutez un nom, un lieu ou une date et réessayez.",
@@ -165,11 +155,6 @@ export const STRINGS: Record<Language, AppStrings> = {
       "Explore Acadian genealogical records (1700–1900) or ask about the Centre d’études acadiennes Anselme-Chiasson (CEAAC).",
     genealogyExample: "Find LeBlanc records from the 1800s",
     centreExample: "How can I consult records at the CEAAC?",
-    recording: "Chats are recorded. Omit private details about living people.",
-    privacy: "Privacy",
-    privacyDetails:
-      "ChatAcadien saves conversation history for improvement. Issue reports include the surrounding exchange. Ask the centre how long conversations and reports are kept.",
-    verification: "Verify important details against the cited sources or contact the centre.",
     question: "Ask ChatAcadien",
     responseEmpty:
       "There was no answer to this question. Add a name, place, or date and try again.",

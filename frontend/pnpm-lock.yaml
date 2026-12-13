@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@chatacadien/ui':
-        specifier: https://github.com/Rayen023/Chat_UI/archive/599332f44ab1aac3f40790957e5d066472718767.tar.gz
-        version: https://github.com/Rayen023/Chat_UI/archive/599332f44ab1aac3f40790957e5d066472718767.tar.gz(lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)
+        specifier: https://github.com/Rayen023/Chat_UI/archive/eb696dd2c6400eb1370e2eb12fb2b47edac7622e.tar.gz
+        version: https://github.com/Rayen023/Chat_UI/archive/eb696dd2c6400eb1370e2eb12fb2b47edac7622e.tar.gz(lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)
       '@react-router/node':
         specifier: ^8.5.4
         version: 8.5.4(react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
@@ -130,8 +130,8 @@ packages:
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
-  '@chatacadien/ui@https://github.com/Rayen023/Chat_UI/archive/599332f44ab1aac3f40790957e5d066472718767.tar.gz':
-    resolution: {integrity: sha512-zjWcyU3iuzrY53d5dgZCn607/GcTZAP3sXUri3K1kTkGMIrqKOh1FL4NO2E5xzqLFL9gs2vJcIRbjMqZyWD/Rg==, tarball: https://github.com/Rayen023/Chat_UI/archive/599332f44ab1aac3f40790957e5d066472718767.tar.gz}
+  '@chatacadien/ui@https://github.com/Rayen023/Chat_UI/archive/eb696dd2c6400eb1370e2eb12fb2b47edac7622e.tar.gz':
+    resolution: {integrity: sha512-p36Bun6GmTMCt+zejruSynErxmI42b75v3X4DQuEWH5Ldba4o9bGz0cDE5gzFLn9y8M9fBaYjK9hmkn0VxEVmQ==, tarball: https://github.com/Rayen023/Chat_UI/archive/eb696dd2c6400eb1370e2eb12fb2b47edac7622e.tar.gz}
     version: 0.1.0
     peerDependencies:
       lucide-react: '>=0.511.0'
@@ -1403,7 +1403,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@chatacadien/ui@https://github.com/Rayen023/Chat_UI/archive/599332f44ab1aac3f40790957e5d066472718767.tar.gz(lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)':
+  '@chatacadien/ui@https://github.com/Rayen023/Chat_UI/archive/eb696dd2c6400eb1370e2eb12fb2b47edac7622e.tar.gz(lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)':
     dependencies:
       lucide-react: 1.90.0(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1

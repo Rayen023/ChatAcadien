@@ -54,14 +54,14 @@ export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
           setOpen((prev) => !prev);
           setStatus("idle");
         }}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] active:scale-[0.96]"
+        className="inline-flex items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] active:scale-[0.96]"
       >
         <ThumbsDown className="h-3.5 w-3.5" />
         <span>{strings.feedbackHelp}</span>
       </button>
 
       {open && (
-        <div className="mt-2 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 shadow-[var(--shadow-md)] sm:w-80">
+        <div className="mt-2 w-72 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 shadow-[var(--shadow-md)] sm:w-80">
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               {strings.feedbackHelp}
@@ -70,7 +70,7 @@ export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
               type="button"
               onClick={() => setOpen(false)}
               aria-label={strings.close}
-              className="rounded-md p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="rounded p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -82,12 +82,12 @@ export function FeedbackPopover({ lastPair, strings }: FeedbackPopoverProps) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={strings.feedbackPlaceholder}
-              className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-page)] px-3 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:opacity-50"
+              className="w-full rounded bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:opacity-50"
             >
               {strings.submitFeedback}
             </button>

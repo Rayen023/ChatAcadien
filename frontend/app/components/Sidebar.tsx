@@ -95,7 +95,7 @@ export function SidebarContent({
           onOpenContact();
           onCloseMobile();
         }}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] transition-[background-color,border-color,transform] duration-150 ease-out hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-[0.98]"
+        className="flex w-full items-center justify-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] transition-[background-color,border-color,transform] duration-150 ease-out hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-[0.98]"
       >
         <Mail className="h-4 w-4 text-[var(--accent)]" />
         <span>{strings.contact}</span>
@@ -106,7 +106,7 @@ export function SidebarContent({
         icon={<Calendar className="h-4 w-4" />}
         badge={
           yearsLimit ? (
-            <span className="tabular-nums rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[0.7rem] font-semibold text-[var(--accent)]">
+            <span className="tabular-nums rounded bg-[var(--accent-soft)] px-2 py-0.5 text-[0.7rem] font-semibold text-[var(--accent)]">
               {yearsLimit}
             </span>
           ) : undefined
@@ -124,7 +124,7 @@ export function SidebarContent({
             placeholder={strings.yearPlaceholder}
             aria-label={strings.year}
             aria-invalid={yearError}
-            className={`tabular-nums w-full rounded-lg border bg-[var(--bg-page)] px-3 py-1.5 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus:outline-none ${
+            className={`tabular-nums w-full rounded border bg-[var(--bg-page)] px-3 py-1.5 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus:outline-none ${
               yearError
                 ? "border-[var(--danger-border)] focus:border-[var(--danger-text)]"
                 : "border-[var(--border-strong)] hover:border-[var(--accent-border)] focus:border-[var(--accent)]"
@@ -136,7 +136,7 @@ export function SidebarContent({
               onClick={handleClearYear}
               aria-label={strings.clearYear}
               title={strings.clearYear}
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] transition-[background-color,color] duration-150 ease-out hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
