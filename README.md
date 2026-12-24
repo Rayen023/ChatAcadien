@@ -12,8 +12,9 @@ This project benefited from technical support from the Anselme Chiasson Centre o
 
 ### Language Models
 
-- **Primary** `anthropic/claude-haiku-5.5` via OpenRouter
+- **Primary** `meta/muse-ember-1.1` via OpenRouter
 - **Fallback** `openai/gpt-6.1-terra` via OpenRouter
+- `DEFAULT_MODEL`, `FALLBACK_MODEL` and `REASONING_EFFORT` (such as `low`) set the models and thinking level.
 
 ### Tech Stack
 - **Frontend Framework**: Streamlit
