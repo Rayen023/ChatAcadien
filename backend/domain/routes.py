@@ -31,7 +31,6 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10000)
     conversation_id: str | None = Field(default=None, max_length=128)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=200)
-    language: Literal["fr", "en"] = "fr"
     years_limit: int | None = Field(default=None, ge=1901, le=2100)
 
 
@@ -70,10 +69,7 @@ async def chat_endpoint(payload: ChatRequest, request: Request) -> StreamingResp
                 is_disconnected=request.is_disconnected,
                 on_complete=_on_complete,
             )
-        agent_executor = get_agent_executor(
-            language=payload.language,
-            years_limit=payload.years_limit,
-        )
+        agent_executor = get_agent_executor(years_limit=payload.years_limit)
         agent_input = {
             "input": payload.message,
             "chat_history": _to_langchain_history(payload.history),

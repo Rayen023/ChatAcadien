@@ -57,7 +57,6 @@ export default function ChatRoute() {
     endpoint: "/api/chat",
     buildRequestBody: (payload) => ({
       ...payload,
-      language,
       years_limit: yearsLimit,
     }),
   });

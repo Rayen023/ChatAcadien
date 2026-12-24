@@ -23,7 +23,7 @@ This project benefited from technical support from the Anselme Chiasson Centre o
 - **Data Storage**:
   - MongoDB for conversation and feedback logging
   - Pinecone for document storage
-- **Search Capabilities**: BraveSearch API
+- **Search Capabilities**: Exa web search
 
 ### Document Processing Pipeline
 - **Text Splitting Strategy**:

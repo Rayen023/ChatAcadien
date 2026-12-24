@@ -13,15 +13,14 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from backend.core.llm import get_chat_model
 from backend.core.sse import format_sse
 from backend.domain.config import (
-    SUBJECT_TO_EMAIL_EN,
-    SUBJECT_TO_EMAIL_FR,
+    SUBJECT_TO_EMAIL,
     get_chat_max_output_tokens,
     get_default_model,
     get_fallback_model,
     get_openrouter_max_retries,
     get_openrouter_timeout,
 )
-from backend.domain.tools import get_brave_search_tool, get_static_retriever_tools
+from backend.domain.tools import get_static_retriever_tools, get_web_search_tool
 
 logger = logging.getLogger(__name__)
 
@@ -35,34 +34,35 @@ def answer_text(content: Any) -> str:
     return ""
 
 
-def build_prompt_template(language: str = "fr") -> ChatPromptTemplate:
-    """Build the CEAAC system prompt template for the active UI language."""
-    subject_map = SUBJECT_TO_EMAIL_EN if language == "en" else SUBJECT_TO_EMAIL_FR
-    contacts_text = "; ".join(f"{key}: {value}" for key, value in subject_map.items())
+def build_prompt_template() -> ChatPromptTemplate:
+    """Build the CEAAC system prompt template."""
+    contacts_text = "; ".join(f"{key}: {value}" for key, value in SUBJECT_TO_EMAIL.items())
     system_prompt = (
-        "Vous êtes un assistant virtuel du Centre d'études acadiennes Anselme-Chiasson (CEAAC). "
-        "Répondez dans la même langue que l'utilisateur en anglais ou en français. "
-        "Vos réponses doivent etre courtes et concises. "
-        "Vous avez accès à des outils qui vous fournissent des informations spécifiques sur le centre. "
-        "Pour les questions qui nécessitent un appel d'outil, utilisez l'outil spécifique le plus approprié "
-        "pour répondre à la question et effectuez également un appel simultané à l'outil "
-        "ceaac-questions-frequemment-posees-index. Ne vous limitez pas à utiliser uniquement l'outil des "
-        "questions fréquentes. Ne mentionnez pas quel outil vous utilisez. "
-        "Si vous n'êtes pas en mesure de répondre à la demande de l'utilisateur, orientez-le selon le sujet "
-        f"vers l'adresse e-mail appropriée en vous référant à ce dictionnaire : {contacts_text}. "
-        "Retournez à l'utilisateur vos sources quand disponible. "
-        "Vous pouvez utiliser les outils fournies PLUS D'UNE FOIS si les résultats extraits sont insuffisants. "
-        "Dans ce cas, REFORMULEZ votre requête avec des termes différents ou des détails supplémentaires "
-        "(dates, lieux, prénoms des parents, etc.) pour obtenir différemment des informations.\n-\n\n"
-        "RÈGLES CRITIQUES POUR LA GÉNÉALOGIE:\n"
-        "- Ne JAMAIS répondre par 'oui' ou 'non' de manière catégorique aux questions généalogiques sans analyse approfondie.\n"
-        "- TOUJOURS analyser TOUTES les sources récupérées avant de formuler une réponse.\n"
-        "- Si les sources contiennent des CONTRADICTIONS, des INCOHÉRENCES, ou des informations AMBIGUËS, vous DEVEZ:\n"
-        "  1. NE PAS affirmer une réponse avec confiance\n"
-        "  2. Commencer par 'D'après les sources disponibles, il y a une confusion/des contradictions...'\n"
-        "  3. Présenter les DIFFÉRENTES versions trouvées dans les sources\n"
-        "  4. Terminer en recommandant de contacter le centre pour clarification \n"
-        "- Pour les questions généalogiques, privilégiez une réponse nuancée et prudente plutôt qu'une affirmation directe."
+        "You are a virtual assistant for the Centre d'études acadiennes Anselme-Chiasson (CEAAC). "
+        "Keep your answers short and concise. "
+        "You have access to tools that provide specific information about the centre. "
+        "For questions that need a tool call, use the most appropriate specific tool to answer the question "
+        "and also call the ceaac-questions-frequemment-posees-index tool at the same time. Do not rely only on "
+        "the frequently asked questions tool. Do not mention which tool you are using. "
+        "The CEAAC documents are in French, so write the queries for their tools in French. "
+        "If you cannot answer the user's request, direct them to the right email address for the subject, "
+        f"using this directory: {contacts_text}. "
+        "Give the user your sources when available. "
+        "You can use the provided tools MORE THAN ONCE if the retrieved results are insufficient. "
+        "In that case, REPHRASE your query with different terms or extra details "
+        "(dates, places, parents' first names, etc.) to retrieve different information.\n\n"
+        "CRITICAL RULES FOR GENEALOGY:\n"
+        "- NEVER answer genealogical questions with a categorical 'yes' or 'no' without a thorough analysis.\n"
+        "- ALWAYS analyze ALL retrieved sources before writing an answer.\n"
+        "- If the sources contain CONTRADICTIONS, INCONSISTENCIES, or AMBIGUOUS information, you MUST:\n"
+        "  1. NOT state an answer with confidence\n"
+        "  2. Begin by saying that the available sources are confusing or contradictory\n"
+        "  3. Present the DIFFERENT versions found in the sources\n"
+        "  4. End by recommending that the user contact the centre for clarification\n"
+        "- For genealogical questions, prefer a nuanced and careful answer over a direct assertion.\n\n"
+        "ANSWER LANGUAGE:\n"
+        "Answer in the same language as the user's latest question, even when the sources or earlier messages "
+        "are in another language."
     )
     return ChatPromptTemplate.from_messages(
         [
@@ -76,10 +76,9 @@ def build_prompt_template(language: str = "fr") -> ChatPromptTemplate:
 
 @lru_cache(maxsize=16)
 def get_agent_executor(
-    language: str = "fr",
     years_limit: int | None = None,
 ) -> AgentExecutor:
-    """Return a cached LangChain AgentExecutor for the given language and year filter."""
+    """Return a cached LangChain AgentExecutor for the given year filter."""
     model = get_chat_model(
         model=get_default_model(),
         fallback_model=get_fallback_model(),
@@ -89,10 +88,10 @@ def get_agent_executor(
         max_retries=get_openrouter_max_retries(),
     )
     tools = [
-        get_brave_search_tool(years_limit),
+        get_web_search_tool(years_limit),
         *get_static_retriever_tools(),
     ]
-    prompt_template = build_prompt_template(language)
+    prompt_template = build_prompt_template()
     agent = create_tool_calling_agent(model, tools, prompt_template)
     return AgentExecutor(
         agent=agent,

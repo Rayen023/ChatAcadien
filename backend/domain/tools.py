@@ -1,4 +1,4 @@
-"""Retrieval tools and async Brave web search for ChatAcadien."""
+"""Retrieval tools and async Exa web search for ChatAcadien."""
 
 import json
 import sys
@@ -30,7 +30,7 @@ if str(REPO_ROOT) not in sys.path:
 from local_search import LocalFirstVectorStore  # noqa: E402
 from voyage_search import SearchEmbeddings, SearchReranker  # noqa: E402
 
-BRAVE_SEARCH_URL = "https://api.search.brave.com/res/v1/web/search"
+EXA_SEARCH_URL = "https://api.exa.ai/search"
 
 _async_http_client: httpx.AsyncClient | None = None
 
@@ -61,45 +61,41 @@ def _retryable_httpx_error(error: BaseException) -> bool:
     return False
 
 
-def format_brave_results(results: list[dict[str, Any]]) -> str:
-    """Normalize Brave Search web results into a compact JSON string for the LLM."""
+def format_search_results(results: list[dict[str, Any]]) -> str:
+    """Normalize Exa web results into a compact JSON string for the LLM."""
     cleaned = [
         {
             "title": item.get("title"),
             "link": item.get("url"),
-            "snippet": item.get("description"),
+            "snippet": " ".join(item.get("highlights") or []),
         }
         for item in results
     ]
     return json.dumps(cleaned, ensure_ascii=False)
 
 
-class BraveSearchInput(BaseModel):
+class WebSearchInput(BaseModel):
     query: str = Field(description="Search query string.")
 
 
-class AsyncBraveSearchTool(BaseTool):
-    """Non-blocking Brave Search tool backed by a shared httpx.AsyncClient."""
+class AsyncExaSearchTool(BaseTool):
+    """Non-blocking Exa search tool backed by a shared httpx.AsyncClient."""
 
-    name: str = "brave_search"
+    name: str = "web_search"
     description: str = (
-        "Un moteur de recherche web utile pour répondre à des questions sur des "
-        "événements actuels ou des sujets spécifiques, comme le patrimoine acadien "
-        "(histoire de l'Acadie, recettes, cuisine ou musique acadienne...). "
-        "L'entrée doit être une requête de recherche."
+        "A web search engine for questions about current events or specific topics "
+        "such as Acadian heritage (history of Acadia, recipes, Acadian cooking or "
+        "music...). The input must be a search query."
     )
-    args_schema: type[BaseModel] = BraveSearchInput
+    args_schema: type[BaseModel] = WebSearchInput
     api_key: SecretStr
     search_kwargs: dict[str, Any] = Field(default_factory=dict)
 
-    def _build_params(self, query: str) -> dict[str, Any]:
-        return {**self.search_kwargs, "q": query, "extra_snippets": True}
+    def _build_payload(self, query: str) -> dict[str, Any]:
+        return {**self.search_kwargs, "query": query, "contents": {"highlights": True}}
 
     def _build_headers(self) -> dict[str, str]:
-        return {
-            "X-Subscription-Token": self.api_key.get_secret_value(),
-            "Accept": "application/json",
-        }
+        return {"x-api-key": self.api_key.get_secret_value()}
 
     @retry(
         retry=retry_if_exception(_retryable_httpx_error),
@@ -109,40 +105,39 @@ class AsyncBraveSearchTool(BaseTool):
     )
     async def _fetch_async(self, query: str) -> list[dict[str, Any]]:
         client = _get_async_http_client()
-        response = await client.get(
-            BRAVE_SEARCH_URL,
-            params=self._build_params(query),
+        response = await client.post(
+            EXA_SEARCH_URL,
+            json=self._build_payload(query),
             headers=self._build_headers(),
         )
         response.raise_for_status()
-        return response.json().get("web", {}).get("results", [])
+        return response.json().get("results", [])
 
     def _run(self, query: str) -> str:
         with httpx.Client(timeout=httpx.Timeout(8.0, connect=3.0)) as client:
-            response = client.get(
-                BRAVE_SEARCH_URL,
-                params=self._build_params(query),
+            response = client.post(
+                EXA_SEARCH_URL,
+                json=self._build_payload(query),
                 headers=self._build_headers(),
             )
             response.raise_for_status()
-            results = response.json().get("web", {}).get("results", [])
-            return format_brave_results(results)
+            results = response.json().get("results", [])
+            return format_search_results(results)
 
     async def _arun(self, query: str) -> str:
         results = await self._fetch_async(query)
-        return format_brave_results(results)
+        return format_search_results(results)
 
 
-def get_brave_search_tool(years_limit: int | None = None) -> AsyncBraveSearchTool:
-    """Create a Brave Search tool optionally constrained by a starting year."""
-    search_kwargs: dict[str, Any] = {"count": 3, "summary": True}
+def get_web_search_tool(years_limit: int | None = None) -> AsyncExaSearchTool:
+    """Create an Exa search tool optionally constrained by a starting year."""
+    search_kwargs: dict[str, Any] = {"numResults": 3, "type": "auto"}
     if years_limit:
-        start_date = f"{years_limit}-01-01"
-        end_date = datetime.now().strftime("%Y-%m-%d")
-        search_kwargs["freshness"] = f"{start_date}to{end_date}"
+        search_kwargs["startPublishedDate"] = f"{years_limit}-01-01"
+        search_kwargs["endPublishedDate"] = datetime.now().strftime("%Y-%m-%d")
 
-    return AsyncBraveSearchTool(
-        api_key=SecretStr(get_env_str("BRAVE_API_KEY") or ""),
+    return AsyncExaSearchTool(
+        api_key=SecretStr(get_env_str("EXA_API_KEY") or ""),
         search_kwargs=search_kwargs,
     )
 
@@ -221,8 +216,8 @@ def get_static_retriever_tools() -> tuple[Any, ...]:
         k=3,
         top_n=2,
         description=(
-            "Pour les questions relatives à la ceaac (tarifs, services, Horaires, "
-            "politiques de consultation des archives), vous devez utiliser cet outil."
+            "Use this tool for questions about the CEAAC (fees, services, opening "
+            "hours, archive consultation policies)."
         ),
         embeddings_model=voyageai_embeddings,
     )
@@ -232,9 +227,8 @@ def get_static_retriever_tools() -> tuple[Any, ...]:
         k=faq_search_k,
         top_n=faq_rerank_top_k,
         description=(
-            "Cet outil contient des questions fréquemment posées avec les réponses "
-            "suggérées par le centre CEAAC. Utilisez cet outil en parallèle avec les "
-            "autres outils."
+            "This tool contains frequently asked questions with the answers suggested "
+            "by the CEAAC. Use it in parallel with the other tools."
         ),
         embeddings_model=voyageai_embeddings,
     )
@@ -242,20 +236,20 @@ def get_static_retriever_tools() -> tuple[Any, ...]:
     genealogie_retriever_tool = _build_parent_retriever_tool(
         index_name="genealogie-acadienne-index-c",
         top_n=5,
-        description="""Outil pour les questions de généalogie et familles acadiennes. 
+        description="""Tool for questions about genealogy and Acadian families.
 
-RÈGLES STRICTES D'UTILISATION:
-1. ANALYSEZ TOUS les documents récupérés avant de répondre
-2. VÉRIFIEZ la cohérence entre les sources - noms, dates, relations familiales
-3. Si vous trouvez des CONTRADICTIONS (ex: enfants différents pour mêmes parents, dates incohérentes, mariages différents):
-   - NE DITES JAMAIS 'oui' ou 'non' directement
-   - Commencez par "D'après les sources, il y a confusion/contradictions..."
-   - LISTEZ toutes les versions contradictoires trouvées
-   - RECOMMANDEZ de contacter nadine.morin@umoncton.ca
-4. Les informations généalogiques sont sensibles - plusieurs personnes peuvent avoir le même nom
-5. Ne répondez JAMAIS sans justification claire et cohérente des sources
-6. En cas de doute, préférez admettre l'incertitude plutôt que d'affirmer avec confiance
-7. Demandez à l'utilisateur, si nécessaire, la possibilité d'obtenir plus d'informations pour préciser sa recherche (dates, lieux, prénoms des parents, etc.)""",
+STRICT RULES OF USE:
+1. ANALYZE ALL retrieved documents before answering
+2. CHECK consistency between sources: names, dates, family relationships
+3. If you find CONTRADICTIONS (e.g. different children for the same parents, inconsistent dates, different marriages):
+   - NEVER say 'yes' or 'no' directly
+   - Begin by saying that the sources are confusing or contradictory
+   - LIST every contradictory version found
+   - RECOMMEND contacting nadine.morin@umoncton.ca
+4. Genealogical information is sensitive: several people can share the same name
+5. NEVER answer without a clear and consistent justification from the sources
+6. When in doubt, admit uncertainty instead of answering with confidence
+7. If needed, ask the user for more information to narrow the search (dates, places, parents' first names, etc.)""",
         embeddings_model=voyageai_embeddings,
     )
 

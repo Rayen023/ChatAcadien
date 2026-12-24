@@ -49,27 +49,13 @@ COVERED_FAMILIES: tuple[str, ...] = (
     "Vautour",
 )
 
-SUBJECT_TO_EMAIL_FR: dict[str, str] = {
-    "Généalogie, Arbre de famille": "nadine.morin@umoncton.ca",
-    "Numérisation, Bibliothèque, Livre, Don de livre": "nadine.morin@umoncton.ca",
-    "Archives privées, Archives institutionnelles": (
-        "josee.theriault@umoncton.ca ou francois.j.leblanc@umoncton.ca"
-    ),
-    "Fonds, Don": "josee.theriault@umoncton.ca ou francois.j.leblanc@umoncton.ca",
-    "Subvention": "francois.j.leblanc@umoncton.ca",
-    "Folklore, Ethnologie, Conte, Légende, Musique, Tradition, Faits de folklore": (
-        "robert.richard@umoncton.ca"
-    ),
-    "Facebook, Médias sociaux, Événements": "erika.basque@umoncton.ca",
-}
-
-SUBJECT_TO_EMAIL_EN: dict[str, str] = {
+SUBJECT_TO_EMAIL: dict[str, str] = {
     "Genealogy, Family tree": "nadine.morin@umoncton.ca",
     "Scan, Scanning, Library, Book, Donation of book": "nadine.morin@umoncton.ca",
     "Private archives, Institutional archives": (
-        "josee.theriault@umoncton.ca ou francois.j.leblanc@umoncton.ca"
+        "josee.theriault@umoncton.ca or francois.j.leblanc@umoncton.ca"
     ),
-    "Funds, Donation": "josee.theriault@umoncton.ca ou francois.j.leblanc@umoncton.ca",
+    "Funds, Donation": "josee.theriault@umoncton.ca or francois.j.leblanc@umoncton.ca",
     "Grant": "francois.j.leblanc@umoncton.ca",
     "Folklore, Ethnology, Tale, Legend, Music, Tradition, Folklore facts": (
         "robert.richard@umoncton.ca"

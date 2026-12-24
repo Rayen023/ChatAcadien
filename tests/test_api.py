@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 from backend.core.sse import TurnRegistry
-from backend.domain.tools import format_brave_results
+from backend.domain.tools import format_search_results
 from backend.main import app
 
 
@@ -36,7 +36,6 @@ def test_chat_mock_streaming(monkeypatch):
         json={
             "turn_id": "turn-mock-1",
             "message": "Qui sont les LeBlanc ?",
-            "language": "fr",
         },
     ) as resp:
         assert resp.status_code == 200
@@ -77,13 +76,13 @@ def test_turn_registry_lifecycle():
     assert reg.acquire("t1") is True
 
 
-def test_format_brave_results():
-    formatted = format_brave_results(
+def test_format_search_results():
+    formatted = format_search_results(
         [
             {
                 "title": "CEAAC",
                 "url": "https://www.umoncton.ca/ceaac",
-                "description": "Archives acadiennes",
+                "highlights": ["Archives acadiennes"],
             }
         ]
     )

@@ -1,6 +1,7 @@
 """Cached OpenRouter-backed ChatOpenAI client factory."""
 
 from functools import lru_cache
+from typing import Any
 
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
@@ -21,11 +22,16 @@ def get_chat_model(
 ) -> ChatOpenAI:
     """Return a cached ChatOpenAI instance configured for OpenRouter streaming."""
     models = list(dict.fromkeys(m for m in (model, fallback_model) if m))
+    extra_body: dict[str, Any] = {}
+    if len(models) > 1:
+        extra_body["models"] = models
+    if reasoning_effort := get_env_str("REASONING_EFFORT"):
+        extra_body["reasoning"] = {"effort": reasoning_effort}
     return ChatOpenAI(
         api_key=SecretStr(get_env_str("OPENROUTER_API_KEY") or ""),
         base_url=get_env_str("OPENROUTER_BASE_URL", OPENROUTER_DEFAULT_BASE_URL),
         model=model,
-        extra_body={"models": models} if len(models) > 1 else None,
+        extra_body=extra_body or None,
         temperature=temperature,
         max_completion_tokens=max_output_tokens,
         timeout=timeout_seconds,
