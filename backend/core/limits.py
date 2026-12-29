@@ -1,6 +1,7 @@
 """In-memory sliding-window rate limits and audio duration/size guards."""
 
 import io
+import os
 import time
 import wave
 from collections import deque
@@ -8,11 +9,28 @@ from collections.abc import Callable
 
 from fastapi import HTTPException, Request
 
-MAX_AUDIO_SECONDS = 60
-MAX_AUDIO_BYTES = 2_500_000
-MAX_AUDIO_BASE64_CHARS = 3_400_000
-CHAT_RATE_LIMITS = ((60, 10 * 60), (400, 24 * 60 * 60))
-TRANSCRIBE_RATE_LIMITS = ((30, 10 * 60), (150, 24 * 60 * 60))
+
+def _env_int(name: str, default: int, *, minimum: int = 1) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, int(raw))
+    except ValueError:
+        return default
+
+
+MAX_AUDIO_SECONDS = _env_int("MAX_AUDIO_SECONDS", 60)
+MAX_AUDIO_BYTES = max(2_500_000, MAX_AUDIO_SECONDS * 42_000)
+MAX_AUDIO_BASE64_CHARS = (MAX_AUDIO_BYTES * 4) // 3 + 64
+CHAT_RATE_LIMITS = (
+    (_env_int("CHAT_RATE_LIMIT_10M", 60), 10 * 60),
+    (_env_int("CHAT_RATE_LIMIT_24H", 400), 24 * 60 * 60),
+)
+TRANSCRIBE_RATE_LIMITS = (
+    (_env_int("TRANSCRIBE_RATE_LIMIT_10M", 30), 10 * 60),
+    (_env_int("TRANSCRIBE_RATE_LIMIT_24H", 150), 24 * 60 * 60),
+)
 
 
 class RateLimiter:
