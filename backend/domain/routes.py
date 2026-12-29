@@ -3,15 +3,22 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, Field
 
 from backend.core.config import get_env_bool
+from backend.core.limits import enforce_chat_rate_limit, enforce_transcribe_rate_limit
 from backend.core.sse import TurnRegistry, stream_sse_response
+from backend.core.transcription import (
+    TranscribeRequest,
+    TranscribeResponse,
+    transcribe_audio_base64,
+)
 from backend.domain.agent import (
     get_agent_executor,
+    get_fallback_agent_executor,
     stream_agent_events,
     stream_mock_events,
 )
@@ -48,7 +55,7 @@ def _to_langchain_history(history: list[HistoryMessage]) -> list[AIMessage | Hum
     ]
 
 
-@router.post("/chat")
+@router.post("/chat", dependencies=[Depends(enforce_chat_rate_limit)])
 async def chat_endpoint(payload: ChatRequest, request: Request) -> StreamingResponse:
     conversation_id = (payload.conversation_id or "").strip() or str(uuid.uuid4())
 
@@ -70,6 +77,9 @@ async def chat_endpoint(payload: ChatRequest, request: Request) -> StreamingResp
                 on_complete=_on_complete,
             )
         agent_executor = get_agent_executor(years_limit=payload.years_limit)
+        fallback_executor = get_fallback_agent_executor(
+            years_limit=payload.years_limit
+        )
         agent_input = {
             "input": payload.message,
             "chat_history": _to_langchain_history(payload.history),
@@ -81,9 +91,20 @@ async def chat_endpoint(payload: ChatRequest, request: Request) -> StreamingResp
             conversation_id=conversation_id,
             is_disconnected=request.is_disconnected,
             on_complete=_on_complete,
+            fallback_executor=fallback_executor,
         )
 
     return stream_sse_response(payload.turn_id, turn_registry, _producer)
+
+
+@router.post(
+    "/transcribe",
+    response_model=TranscribeResponse,
+    dependencies=[Depends(enforce_transcribe_rate_limit)],
+)
+async def transcribe_endpoint(payload: TranscribeRequest) -> TranscribeResponse:
+    text = await transcribe_audio_base64(payload.audio_base64, payload.format)
+    return TranscribeResponse(text=text)
 
 
 @router.post("/feedback")

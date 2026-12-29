@@ -12,9 +12,10 @@ This project benefited from technical support from the Anselme Chiasson Centre o
 
 ### Language Models
 
-- **Primary** `meta/muse-ember-1.1` via OpenRouter
-- **Fallback** `openai/gpt-6.1-terra` via OpenRouter
-- `DEFAULT_MODEL`, `FALLBACK_MODEL` and `REASONING_EFFORT` (such as `low`) set the models and thinking level.
+- **Primary** `~deepseek/deepseek-flash-latest` via OpenRouter
+- **Fallback** `meta/muse-ember-1.1` via OpenRouter
+- `DEFAULT_MODEL`, `FALLBACK_MODEL`, `REASONING_EFFORT` (`low`), and `FALLBACK_REASONING_EFFORT` (`medium`) set the chat models and thinking levels.
+- `ASR_MODEL` (`cohere/transcribe-2-nano`) and `ASR_FALLBACK_MODEL` (`qwen/qwen-audio-3.1-asr-flash`) power voice dictation (`/api/transcribe`).
 
 ### Tech Stack
 - **Frontend Framework**: Streamlit

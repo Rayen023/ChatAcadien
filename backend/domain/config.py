@@ -7,7 +7,7 @@ from backend.core.config import get_env_float, get_env_int, get_env_str
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 CLIENT_BUILD_DIR = REPO_ROOT / "frontend" / "build" / "client"
 
-DEFAULT_MODEL_FALLBACK = "deepseek/deepseek-v4.1-flash-1017"
+DEFAULT_MODEL_FALLBACK = "~deepseek/deepseek-flash-latest"
 
 COVERED_FAMILIES: tuple[str, ...] = (
     "Allain",

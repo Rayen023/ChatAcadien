@@ -3,16 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "copy:vad-assets": "node scripts/copy-vad-assets.mjs",
+    "predev": "pnpm run copy:vad-assets",
+    "prebuild": "pnpm run copy:vad-assets",
     "dev": "react-router dev",
     "build": "react-router build",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/4ef1eb52913194cbbef9e1ffa381c575694e905d.tar.gz",
+    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/e7756eb3d067a844f07c4387817b5cc55cf0f850.tar.gz",
     "@react-router/node": "^8.5.4",
+    "@ricky0123/vad-web": "0.0.30",
     "isbot": "^5.2.5",
     "lucide-react": "^1.90.0",
+    "onnxruntime-web": "1.23.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
