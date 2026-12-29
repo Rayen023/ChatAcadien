@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/72dda4d25888abd3493fbc4e268ce985abf15874.tar.gz",
+    "@chatacadien/ui": "https://github.com/Rayen023/Chat_UI/archive/1254f89fcb337791b595b2cd17d2f0daeefac8ba.tar.gz",
     "@react-router/node": "^8.5.4",
     "@ricky0123/vad-web": "0.0.30",
     "isbot": "^5.2.5",
