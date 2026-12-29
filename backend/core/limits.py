@@ -20,6 +20,7 @@ def _env_int(name: str, default: int, *, minimum: int = 1) -> int:
         return default
 
 
+MAX_MESSAGE_CHARS = _env_int("MAX_MESSAGE_CHARS", 8000)
 MAX_AUDIO_SECONDS = _env_int("MAX_AUDIO_SECONDS", 60)
 MAX_AUDIO_BYTES = max(2_500_000, MAX_AUDIO_SECONDS * 42_000)
 MAX_AUDIO_BASE64_CHARS = (MAX_AUDIO_BYTES * 4) // 3 + 64

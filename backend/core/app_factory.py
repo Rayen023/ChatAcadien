@@ -70,7 +70,12 @@ def create_chat_app(
 
         static_file = _resolve_static_file(client_build_dir, full_path)
         if static_file is not None:
-            return FileResponse(static_file)
+            headers = (
+                {"Cache-Control": "public, max-age=31536000, immutable"}
+                if full_path.startswith("vad/")
+                else None
+            )
+            return FileResponse(static_file, headers=headers)
 
         index_file = client_build_dir / "index.html"
         if not index_file.is_file():
